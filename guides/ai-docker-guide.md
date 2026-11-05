@@ -132,9 +132,27 @@ cp .env.example .env
 docker run --rm --name ureka-recommend-check --env-file .env -p 127.0.0.1:8000:8000 ureka-recommend:local
 ```
 
-### 채팅 서비스 (ureka-chat) — 준비 중
+### 채팅 서비스 (ureka-chat)
 
-채팅 서비스는 Python 3.12 + FastAPI로 바꾸는 중입니다. 바뀌면 같은 순서로 실행합니다. 포트는 `8082`(내 Mac) → `8080`(컨테이너)이 될 예정입니다. 완료되면 이 문서를 고치고 알려 드리겠습니다.
+추천 서비스와 같은 순서입니다. ureka-chat 저장소 폴더 안에서 실행합니다.
+
+```bash
+docker build -t ureka-chat:local .
+docker run --rm --name ureka-chat-check -p 127.0.0.1:8082:8080 ureka-chat:local
+```
+
+- 컨테이너 내부 포트는 `8080`, 내 Mac 포트는 `8082`입니다.
+- 빌드 중 `ruff check`·`ruff format --check`·`pytest`가 돌고, 하나라도 실패하면 빌드가 멈춥니다.
+
+터미널을 하나 더 열고 확인합니다.
+
+```bash
+curl -fsS http://127.0.0.1:8082/healthz
+curl -fsS http://127.0.0.1:8082/readyz
+curl -fsS http://127.0.0.1:8082/internal/bootstrap
+```
+
+끄는 방법과 코드 변경 후 다시 빌드하는 방법은 추천 서비스와 같습니다. 8082번이 사용 중이면 `127.0.0.1:8082:8080`의 `8082`와 확인 주소를 함께 바꿉니다.
 
 ## 05. 자주 쓰는 명령어
 
