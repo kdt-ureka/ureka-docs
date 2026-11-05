@@ -1,0 +1,160 @@
+{
+  "type": "object",
+  "properties": {
+    "p_query_embedding": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 1024,
+      "maxItems": 1024
+    },
+    "p_spec": {
+      "type": "object",
+      "properties": {
+        "contract_version": {
+          "const": "rag-search-v1"
+        },
+        "mapping_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "policy_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "embedding_profile": {
+          "type": "object",
+          "properties": {
+            "model": {
+              "const": "gemini-embedding-001"
+            },
+            "dimension": {
+              "const": 1024
+            },
+            "document_format": {
+              "const": "title_text"
+            },
+            "query_task": {
+              "const": "RETRIEVAL_QUERY"
+            },
+            "document_task": {
+              "const": "RETRIEVAL_DOCUMENT"
+            }
+          },
+          "required": [
+            "model",
+            "dimension",
+            "document_format",
+            "query_task",
+            "document_task"
+          ],
+          "additionalProperties": false
+        },
+        "filter_groups": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "group_option_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "selected_option_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "uniqueItems": true
+              },
+              "media_types": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "movie",
+                    "tv"
+                  ]
+                },
+                "minItems": 1,
+                "uniqueItems": true
+              },
+              "must_genre_ids": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "uniqueItems": true
+              },
+              "any_genre_ids": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "minItems": 1,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "group_option_id",
+              "selected_option_ids",
+              "media_types",
+              "must_genre_ids",
+              "any_genre_ids"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "ott_provider_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "uniqueItems": true
+        },
+        "excluded_content_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "uniqueItems": true
+        },
+        "region": {
+          "const": "KR"
+        },
+        "offer_type": {
+          "const": "flatrate"
+        },
+        "candidate_limit": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "contract_version",
+        "mapping_version",
+        "policy_version",
+        "embedding_profile",
+        "filter_groups",
+        "ott_provider_ids",
+        "excluded_content_ids",
+        "region",
+        "offer_type",
+        "candidate_limit"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "p_query_embedding",
+    "p_spec"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:todaymovie:rag-search:v1:request",
+  "title": "검색함수 두 인자의 전송 예제 표현; 실제 p_query_embedding은 pgvector 바인딩"
+}
