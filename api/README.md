@@ -5,7 +5,7 @@
 | [ureka_API명세서_v1.0.md](ureka_API명세서_v1.0.md) | **정본** (2026-11-05) | 외부·내부 API 전체 명세 (Google Sheets 탭별 변환) |
 | [Validation기준문서_v1.0.md](Validation기준문서_v1.0.md) | **정본** (2026-11-05) | 입력 검증 규칙과 경계값 테스트 |
 
-- 원본은 팀 Drive의 Google Sheets와 Markdown이다. 이 저장소가 정본이며, 바꿀 때는 PR(승인 1명) 후 Drive 원본도 고친다.
+- 처음 내용은 팀 Drive의 Google Sheets와 Markdown에서 옮겼다(2026-11-06). **이제 이 저장소만 고친다**(PR, 승인 1명). Drive는 쓰지 않는다.
 - 각 서비스가 코드에서 생성하는 OpenAPI(`/scalar`)는 이 명세를 구현한 결과다. 서로 다르면 이 명세를 기준으로 맞춘다.
 - 규진 님 이슈에 적힌 "API 명세서 v2"는 이 v1.0을 가리키는지 확인이 필요하다.
 

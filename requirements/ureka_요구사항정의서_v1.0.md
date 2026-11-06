@@ -1,6 +1,6 @@
 # Ureka 요구사항 정의서 v1.0
 
-> 팀 Drive의 Google Sheets를 Markdown 표로 변환했다(2026-11-06). **이 저장소가 정본**이다. 바꿀 때는 여기에 PR(승인 1명)을 올리고 시트도 같이 고친다.
+> 팀 Drive의 Google Sheets를 Markdown 표로 변환했다(2026-11-06). **이제 이 저장소만 고친다**(PR, 승인 1명). Drive와 시트는 쓰지 않는다.
 
 
 ## 01 메인 홈
