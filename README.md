@@ -28,8 +28,8 @@ Ureka(kdt-ureka) 서비스 전체가 함께 따르는 **공통 기준 문서**�
 
 ## 변경 방법
 
-1. 이 저장소에서 브랜치를 만들고 PR을 올린다. main 직접 push 금지.
-2. 문서만 바꾸는 PR은 승인 없이 병합할 수 있다([conventions/](conventions/README.md) 참고). 계약(api/, db/)과 요구사항(requirements/)을 바꾸는 PR은 영향받는 서비스 담당자와 다른 과정(AI·PD) 담당자에게 리뷰를 요청한다.
+1. 문서·오탈자 수정을 포함해 이 저장소의 변경 작업은 GitHub 이슈를 먼저 만든다. 최신 main에서 `<타입>/<이슈번호>-<짧은-영문-설명>` 브랜치를 만들고 PR 본문에 이슈를 연결한다. main 직접 push 금지.
+2. 문서만 바꾸는 PR을 포함해 모든 PR은 승인 1명 이상을 받은 뒤 작성자가 병합한다([git conventions](conventions/git%20conventions.md) 참고). CI 통과만으로 승인을 대체하지 않는다. 계약(api/, db/)과 요구사항(requirements/)을 바꾸는 PR은 영향받는 서비스 담당자와 다른 과정(AI·PD) 담당자에게 리뷰를 요청한다.
 3. 병합 후 Notion 결정 요약에 PR 링크를 남긴다.
 4. 계정 ID, 이메일, 키, 토큰, 개인 메모는 커밋하지 않는다.
 
