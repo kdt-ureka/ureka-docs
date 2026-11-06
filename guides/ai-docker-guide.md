@@ -134,6 +134,8 @@ docker run --rm --name ureka-recommend-check --env-file .env -p 127.0.0.1:8000:8
 
 ### 채팅 서비스 (ureka-chat)
 
+2026-11-06 로컬 저장소의 README·pyproject.toml·Dockerfile 확인 기준, 현재 초기 실행 기반은 **Python 3.12·FastAPI**이며 Ruff·pytest를 실행합니다. Phase 2 아키텍처의 채팅 Spring 표기는 이전 설계이며 현재 실행 스택과 구분합니다. 이 확인은 업무 API·DB 연결이나 장기 스택 전환 완료를 뜻하지 않습니다.
+
 추천 서비스와 같은 순서입니다. ureka-chat 저장소 폴더 안에서 실행합니다.
 
 ```bash

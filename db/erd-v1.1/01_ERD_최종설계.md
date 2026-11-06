@@ -1211,13 +1211,13 @@ DB: `ops_db` · v0.0.18 전체 속성 계승 + 명시된 통합명 변경
 |---|---|---|---|---|
 | idempotency_id | UUID | N | 앱 발급 | 중복 관리 ID |
 | admin_user_id | UUID | N | 명시 입력 | 인증 관리자 계정 ID 논리 참조 |
-| endpoint_key | TEXT | N | 명시 입력 | 메서드+라우트 템플릿; 예 POST /personas/{personaId}/chat-requests |
+| endpoint_key | TEXT | N | 명시 입력 | 메서드+라우트 템플릿; 운영 장애 등록 endpoint의 실제 메서드/라우트 사용 |
 | key_hash | TEXT | N | 명시 입력 | Idempotency-Key 해시 |
 | request_hash | TEXT | N | 명시 입력 | 실제 경로 인자+정규화 본문의 지문 |
 | status | TEXT | N | PROCESSING | PROCESSING / COMPLETED / FAILED / INVALIDATED |
-| result_ref | JSONB | N | '{}'::jsonb | chatRequestId·recommendationId 등 복구 참조; 민감 본문 중복 저장 최소화 |
+| result_ref | JSONB | N | '{}'::jsonb | incident_id 등 운영 장애의 최소 복구 참조; 민감 본문 중복 저장 최소화 |
 | http_status | SMALLINT | Y | NULL | 재사용할 최종 HTTP 상태 |
-| response_snapshot | JSONB | Y | NULL | 빠른 생성·클릭 등 재사용할 최소 JSON 응답 |
+| response_snapshot | JSONB | Y | NULL | 장애 등록 결과 등 재사용할 최소 JSON 응답 |
 | created_at | TIMESTAMPTZ | N | CURRENT_TIMESTAMP | 최초 접수 |
 | expires_at | TIMESTAMPTZ | N | created_at + 24시간 | 중복 보장 종료 |
 

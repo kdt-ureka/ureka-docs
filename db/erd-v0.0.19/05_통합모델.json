@@ -2536,7 +2536,7 @@
           "type": "TEXT",
           "required": "필수",
           "default": "명시 입력",
-          "description": "메서드+라우트 템플릿; 예 POST /personas/{personaId}/chat-requests",
+          "description": "메서드+라우트 템플릿; 운영 장애 등록 endpoint의 실제 메서드/라우트 사용",
           "origin": "일반 ERD v0.0.18 계승"
         },
         {
@@ -2568,7 +2568,7 @@
           "type": "JSONB",
           "required": "필수",
           "default": "'{}'::jsonb",
-          "description": "chatRequestId·recommendationId 등 복구 참조; 민감 본문 중복 저장 최소화",
+          "description": "incident_id 등 운영 장애의 최소 복구 참조; 민감 본문 중복 저장 최소화",
           "origin": "일반 ERD v0.0.18 계승"
         },
         {
@@ -2584,7 +2584,7 @@
           "type": "JSONB",
           "required": "선택",
           "default": "NULL",
-          "description": "빠른 생성·클릭 등 재사용할 최소 JSON 응답",
+          "description": "장애 등록 결과 등 재사용할 최소 JSON 응답",
           "origin": "일반 ERD v0.0.18 계승"
         },
         {
