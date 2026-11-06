@@ -1,0 +1,119 @@
+flowchart TB
+subgraph auth_db["auth_db"]
+auth__accounts["auth.accounts"]
+auth__actors["auth.actors"]
+auth__email_verifications["auth.email_verifications"]
+auth__permission_change_events["auth.permission_change_events"]
+auth__term_versions["auth.term_versions"]
+auth__user_consents["auth.user_consents"]
+auth__user_roles["auth.user_roles"]
+auth__withdrawal_requests["auth.withdrawal_requests"]
+auth__withdrawal_targets["auth.withdrawal_targets"]
+end
+subgraph chat_db["chat_db"]
+chat__chat_requests["chat.chat_requests"]
+chat__conversations["chat.conversations"]
+chat__daily_message_usage["chat.daily_message_usage"]
+chat__idempotency_keys["chat.idempotency_keys"]
+chat__ignored_contents["chat.ignored_contents"]
+chat__messages["chat.messages"]
+chat__participants["chat.participants"]
+chat__personas["chat.personas"]
+chat__recommendation_items["chat.recommendation_items"]
+chat__recommendation_runs["chat.recommendation_runs"]
+chat__subject_cleanup_receipts["chat.subject_cleanup_receipts"]
+chat__user_content_states["chat.user_content_states"]
+chat__user_ott_providers["chat.user_ott_providers"]
+chat__watch_click_summaries["chat.watch_click_summaries"]
+end
+subgraph content_db["content_db"]
+catalog__preference_options["catalog.preference_options"]
+catalog__recent_searches["catalog.recent_searches"]
+catalog__search_daily_counts["catalog.search_daily_counts"]
+catalog__subject_cleanup_receipts["catalog.subject_cleanup_receipts"]
+catalog__contents["catalog.contents"]
+catalog__content_external_ids["catalog.content_external_ids"]
+catalog__collections["catalog.collections"]
+catalog__movie_details["catalog.movie_details"]
+catalog__tv_series_details["catalog.tv_series_details"]
+catalog__genres["catalog.genres"]
+catalog__content_genres["catalog.content_genres"]
+catalog__preference_option_genres["catalog.preference_option_genres"]
+catalog__countries["catalog.countries"]
+catalog__content_countries["catalog.content_countries"]
+catalog__people["catalog.people"]
+catalog__content_credits["catalog.content_credits"]
+catalog__content_videos["catalog.content_videos"]
+catalog__ott_providers["catalog.ott_providers"]
+catalog__content_ott_availability["catalog.content_ott_availability"]
+catalog__content_alternative_titles["catalog.content_alternative_titles"]
+rag__rerank_policies["rag.rerank_policies"]
+rag__content_search_documents["rag.content_search_documents"]
+rag__content_embeddings["rag.content_embeddings"]
+ingest__ingestion_runs["ingest.ingestion_runs"]
+ingest__ingestion_ott_observations["ingest.ingestion_ott_observations"]
+end
+subgraph ops_db["ops_db"]
+ops__alerts["ops.alerts"]
+ops__idempotency_keys["ops.idempotency_keys"]
+ops__incident_features["ops.incident_features"]
+ops__incident_timeline["ops.incident_timeline"]
+ops__incidents["ops.incidents"]
+ops__subject_cleanup_receipts["ops.subject_cleanup_receipts"]
+end
+auth__accounts -->|"FK"| auth__actors
+auth__accounts -->|"FK"| auth__email_verifications
+auth__accounts -->|"FK"| auth__user_consents
+auth__term_versions -->|"FK"| auth__user_consents
+auth__accounts -->|"FK"| auth__user_roles
+auth__withdrawal_requests -->|"FK"| auth__withdrawal_targets
+chat__conversations -->|"FK"| chat__chat_requests
+chat__messages -->|"FK"| chat__chat_requests
+chat__messages -->|"FK"| chat__chat_requests
+chat__daily_message_usage -->|"FK"| chat__chat_requests
+chat__personas -->|"FK"| chat__conversations
+chat__participants -->|"FK"| chat__conversations
+chat__participants -->|"FK"| chat__daily_message_usage
+chat__personas -->|"FK"| chat__idempotency_keys
+chat__participants -->|"FK"| chat__idempotency_keys
+chat__participants -->|"FK"| chat__ignored_contents
+chat__conversations -->|"FK"| chat__messages
+chat__participants -->|"FK"| chat__personas
+chat__recommendation_runs -->|"FK"| chat__recommendation_items
+chat__personas -->|"FK"| chat__recommendation_runs
+chat__conversations -->|"FK"| chat__recommendation_runs
+chat__chat_requests -->|"FK"| chat__recommendation_runs
+chat__participants -->|"FK"| chat__recommendation_runs
+chat__participants -->|"FK"| chat__user_content_states
+chat__participants -->|"FK"| chat__user_ott_providers
+chat__participants -->|"FK"| chat__watch_click_summaries
+catalog__preference_options -->|"FK"| catalog__preference_options
+ops__incidents -->|"FK"| ops__alerts
+ops__incidents -->|"FK"| ops__incident_features
+ops__incidents -->|"FK"| ops__incident_timeline
+catalog__contents -->|"FK"| catalog__content_external_ids
+catalog__contents -->|"FK"| catalog__movie_details
+catalog__collections -->|"FK"| catalog__movie_details
+catalog__contents -->|"FK"| catalog__tv_series_details
+catalog__contents -->|"FK"| catalog__content_genres
+catalog__genres -->|"FK"| catalog__content_genres
+catalog__preference_options -->|"FK"| catalog__preference_option_genres
+catalog__genres -->|"FK"| catalog__preference_option_genres
+catalog__contents -->|"FK"| catalog__content_countries
+catalog__countries -->|"FK"| catalog__content_countries
+catalog__contents -->|"FK"| catalog__content_credits
+catalog__people -->|"FK"| catalog__content_credits
+catalog__contents -->|"FK"| catalog__content_videos
+catalog__contents -->|"FK"| catalog__content_ott_availability
+catalog__ott_providers -->|"FK"| catalog__content_ott_availability
+ingest__ingestion_runs -->|"FK"| catalog__content_ott_availability
+ingest__ingestion_runs -->|"FK"| catalog__content_ott_availability
+catalog__contents -->|"FK"| catalog__content_alternative_titles
+catalog__countries -->|"FK"| catalog__content_alternative_titles
+catalog__contents -->|"FK"| rag__content_search_documents
+rag__content_search_documents -->|"FK"| rag__content_embeddings
+ingest__ingestion_runs -->|"FK"| ingest__ingestion_ott_observations
+catalog__contents -->|"FK"| ingest__ingestion_ott_observations
+catalog__ott_providers -->|"FK"| ingest__ingestion_ott_observations
+catalog__contents -. "content UUID 논리 참조" .-> chat__recommendation_items
+catalog__ott_providers -. "OTT UUID 논리 참조" .-> chat__user_ott_providers

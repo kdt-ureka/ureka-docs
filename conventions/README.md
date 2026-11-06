@@ -2,7 +2,10 @@
 
 | 문서 | 내용 |
 |---|---|
-| [ureka-development-conventions.md](ureka-development-conventions.md) | 브랜치·이슈·커밋·PR 규칙 (2026-11-03 작성) |
+| [ureka-development-conventions.md](ureka-development-conventions.md) | 브랜치·이슈·커밋·PR 규칙 (2026-11-03 작성). 코딩 컨벤션의 "Git 커밋 컨벤션 문서"가 이 문서다 |
+| [코딩컨벤션_범위안내_2026-11-06.md](코딩컨벤션_범위안내_2026-11-06.md) | **코딩 컨벤션을 읽기 전에 먼저.** 어느 문서가 어느 서비스에 해당하는지 |
+| [공통_코딩컨벤션_v1.0.md](공통_코딩컨벤션_v1.0.md) | 전체 공통 (프론트·백엔드·테스트·문서). 2026-10-28 작성이라 백엔드 Python 단일 서버 시절 표현이 남아 있다 |
+| [Python_FastAPI_코딩컨벤션_v1.0_추천서비스전용.md](Python_FastAPI_코딩컨벤션_v1.0_추천서비스전용.md) | 추천(+채팅) Python 서비스. 해당 없는 절은 범위안내 참고 |
 
 ## 이후 확정된 것 (개발 가이드 v1.3, 2026-11-04)
 
