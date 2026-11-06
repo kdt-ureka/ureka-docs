@@ -78,13 +78,13 @@ CREATE TABLE ops.idempotency_keys (
 );
 COMMENT ON COLUMN ops.idempotency_keys.idempotency_id IS '중복 관리 ID / 일반 ERD v0.0.18 계승';
 COMMENT ON COLUMN ops.idempotency_keys.admin_user_id IS '인증 관리자 계정 ID 논리 참조 / 일반 ERD v0.0.18 계승';
-COMMENT ON COLUMN ops.idempotency_keys.endpoint_key IS '메서드+라우트 템플릿; 예 POST /personas/{personaId}/chat-requests / 일반 ERD v0.0.18 계승';
+COMMENT ON COLUMN ops.idempotency_keys.endpoint_key IS '메서드+라우트 템플릿; 운영 장애 등록 endpoint의 실제 메서드/라우트 사용 / 일반 ERD v0.0.18 계승';
 COMMENT ON COLUMN ops.idempotency_keys.key_hash IS 'Idempotency-Key 해시 / 일반 ERD v0.0.18 계승';
 COMMENT ON COLUMN ops.idempotency_keys.request_hash IS '실제 경로 인자+정규화 본문의 지문 / 일반 ERD v0.0.18 계승';
 COMMENT ON COLUMN ops.idempotency_keys.status IS 'PROCESSING / COMPLETED / FAILED / INVALIDATED / 일반 ERD v0.0.18 계승';
-COMMENT ON COLUMN ops.idempotency_keys.result_ref IS 'chatRequestId·recommendationId 등 복구 참조; 민감 본문 중복 저장 최소화 / 일반 ERD v0.0.18 계승';
+COMMENT ON COLUMN ops.idempotency_keys.result_ref IS 'incident_id 등 운영 장애의 최소 복구 참조; 민감 본문 중복 저장 최소화 / 일반 ERD v0.0.18 계승';
 COMMENT ON COLUMN ops.idempotency_keys.http_status IS '재사용할 최종 HTTP 상태 / 일반 ERD v0.0.18 계승';
-COMMENT ON COLUMN ops.idempotency_keys.response_snapshot IS '빠른 생성·클릭 등 재사용할 최소 JSON 응답 / 일반 ERD v0.0.18 계승';
+COMMENT ON COLUMN ops.idempotency_keys.response_snapshot IS '장애 등록 결과 등 재사용할 최소 JSON 응답 / 일반 ERD v0.0.18 계승';
 COMMENT ON COLUMN ops.idempotency_keys.created_at IS '최초 접수 / 일반 ERD v0.0.18 계승';
 COMMENT ON COLUMN ops.idempotency_keys.expires_at IS '중복 보장 종료 / 일반 ERD v0.0.18 계승';
 
