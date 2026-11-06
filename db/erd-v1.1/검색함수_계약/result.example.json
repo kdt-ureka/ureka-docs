@@ -1,0 +1,28 @@
+{
+  "contract_version": "rag-search-v1",
+  "status": "OK",
+  "items": [
+    {
+      "content_id": "00000000-0000-4000-8000-000000000007",
+      "media_type": "movie",
+      "semantic_score": 0.85,
+      "final_score": 0.84,
+      "document_id": "700",
+      "document_version": 1,
+      "embedding_id": "900",
+      "embedding_version": 1
+    }
+  ],
+  "metadata": {
+    "result_count": 1,
+    "mapping_version": "EXAMPLE_MAPPING_NOT_SEED",
+    "policy_version": "EXAMPLE_POLICY_NOT_DEPLOYED",
+    "embedding_profile": {
+      "model": "gemini-embedding-001",
+      "dimension": 1024,
+      "document_format": "title_text",
+      "query_task": "RETRIEVAL_QUERY",
+      "document_task": "RETRIEVAL_DOCUMENT"
+    }
+  }
+}
