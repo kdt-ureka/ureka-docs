@@ -1,6 +1,6 @@
 # ureka Validation 기준 문서 v1.0
 
-수정일: 2026-11-05
+수정일: 2026-11-06 — 시스템 추천의 최소 장르도 3개로 통일
 
 프론트엔드와 백엔드는 이 문서의 입력 규칙을 함께 따른다. 서버 검증이 최종 판단이고, 프론트엔드 검증은 입력 안내용이다.
 
@@ -89,7 +89,7 @@ Kotlin은 `codePointCount`, TypeScript는 `[...value].length`로 글자 수를 �
 | `text` | 예 | NFC 변환, trim | 1~2,000자, 줄바꿈 허용 |
 | 페르소나 `name` | 수정 시 선택 | NFC 변환, trim | 1~20자, 줄바꿈 금지 |
 | 취향 `genreIds` | 예 | 변환 없음 | 3개 이상, 중복 금지, 카탈로그 ID |
-| 시스템 추천 `genreIds` | 예 | 변환 없음 | 1개 이상, 중복 금지, 카탈로그 ID |
+| 시스템 추천 `genreIds` | 예 | 변환 없음 | 3개 이상, 중복 금지, 카탈로그 ID |
 | 생성 `ottProviderIds` | 선택 | 변환 없음 | 0개 허용, 중복 금지, 카탈로그 ID |
 | 수정 `preferences.ottProviderIds` | `preferences`를 보내면 필수 | 변환 없음 | 0개 허용, 중복 금지, 카탈로그 ID |
 | `eraIds` | 선택 | 변환 없음 | 중복 금지, 카탈로그 ID |
@@ -101,7 +101,7 @@ Kotlin은 `codePointCount`, TypeScript는 `[...value].length`로 글자 수를 �
 | `ottProviderId` | 예 | 변환 없음 | 등록된 OTT ID |
 | `Idempotency-Key` | 해당 API 필수 | 변환 없음 | UUID 문자열 |
 
-- 취향 `genreIds`는 커스텀 페르소나 생성과 취향 수정에 적용한다.
+- 취향 `genreIds`는 커스텀 페르소나 생성과 취향 수정에 적용한다. 시스템 장르 추천의 `genreIds`도 최소 3개다. 분류를 넘나든 유효한 장르 ID의 합으로 세며, 중복 ID·콘텐츠 유형 선택은 개수에 포함하지 않는다.
 - 준비 중 콘텐츠 유형의 장르는 선택할 수 없다.
 - 프론트엔드는 `crypto.randomUUID()`로 `Idempotency-Key`를 만든다.
 - 수정 때 `eraIds`를 보내지 않으면 기존 값을 유지한다.
@@ -156,7 +156,7 @@ Kotlin은 `codePointCount`, TypeScript는 `[...value].length`로 글자 수를 �
 | `code` | 숫자 6자리 | 5자리, 7자리, 영문 포함 |
 | `loginId` | 아이디, 이메일 | 빈 값, 공백만 |
 | 취향 `genreIds` | 3개 | 2개, 중복 포함 |
-| 시스템 추천 `genreIds` | 1개 | 0개, 중복 포함 |
+| 시스템 추천 `genreIds` | 3개 | 0~2개, 중복 포함 |
 | 채팅 `text` | 1자, 2,000자 | 공백만, 2,001자 |
 | 페르소나 `name` | 1자, 20자 | 공백만, 21자, 줄바꿈 |
 | 러닝타임 | 0, 600, `min = max` | -1, 601, `min > max` |

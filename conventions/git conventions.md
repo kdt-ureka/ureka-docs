@@ -284,7 +284,7 @@ docs: 서비스별 로컬 실행 가이드 정리
 | 연동 전 | DB 변경 | ERD와 migration 기준, 소유 서비스, 적용 순서 | 별도 합의 필요 |
 | CI 전 | Python 코드 서식·검사 | [python coding convention](python%20coding%20convention.md) 준용: Ruff formatter·110자·import 정렬 I | 채택 확정·실제 설정 및 CI 반영 별도 확인 |
 | CI 전 | React·TypeScript 코드 서식·검사 | [react coding convention](react%20coding%20convention.md) 준용: ESLint·TypeScript 및 확정 포맷 기준. 기존 포맷터가 없으면 Prettier | 기준 확정·기존 도구 확인 및 설정·CI 반영 별도 |
-| CI 전 | Kotlin 코드 서식·검사 | formatter/linter와 설정 파일 공유 | 도구 선택 필요 |
+| CI 전 | Kotlin 코드 서식·검사 | 기술선정의 ktlint 채택, formatter/linter 설정 파일 공유 | 도구 채택 확정·세부 설정과 CI 적용 상태는 저장소별 확인 |
 | CI 전 | PR 검증 | 변경 종류별 필수 테스트·빌드·검사와 실패 처리 | workflow 구현 필요 |
 | 배포 전 | 이미지·버전 | 태그·digest·롤백 대상 식별, latest 의존 회피 | 별도 설계 필요 |
 | 배포 전 | AWS OIDC | 현재 조직·저장소 ID 및 실제 sub와 IAM 조건 일치 | 실제 연동 검증 필요 |
