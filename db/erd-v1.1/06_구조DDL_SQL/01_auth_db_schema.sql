@@ -27,7 +27,7 @@ CREATE TABLE auth.accounts (
     CHECK (provider <> 'LOCAL' OR (username IS NOT NULL AND email IS NOT NULL AND password_hash IS NOT NULL)),
     CHECK (provider = 'LOCAL' OR (username IS NULL AND password_hash IS NULL)),
     CHECK (provider <> 'LOCAL' OR (username ~ '^[a-z0-9]{4,20}$' AND provider_subject = username)),
-    CHECK (nickname IS NULL OR (char_length(nickname) BETWEEN 2 AND 10 AND nickname ~ '^[A-Za-z0-9가-힣ㄱ-ㅎㅏ-ㅣᄀ-ᇿ]+$')),
+    CHECK (nickname IS NULL OR (char_length(nickname) BETWEEN 2 AND 10 AND nickname ~ '^[A-Za-z0-9가-힣]+$')),
     CHECK (status <> 'ACTIVE' OR nickname IS NOT NULL),
     CHECK (status <> 'ACTIVE' OR provider <> 'LOCAL' OR email_verified_at IS NOT NULL),
     CHECK (char_length(btrim(provider_subject)) > 0),

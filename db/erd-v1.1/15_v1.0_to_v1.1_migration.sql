@@ -1,5 +1,6 @@
 -- 오늘한편 통합 ERD v1.0 → v1.1 증분 migration 초안 (2026-11-06)
 -- AI팀 v0.0.21의 변경(대표 영상 contents.video_* 8개, 합성 임베딩 문자열 미저장)을 v1.0에 반영한다.
+-- content_db에서 실행한다. auth_db 변경(닉네임 규칙)은 15_v1.0_to_v1.1_migration_auth.sql.
 -- 운영 적용 전 백업, 잠금, 의존 객체, 백필 결과, rollback을 격리 DB에서 검증한다.
 BEGIN;
 
@@ -38,4 +39,5 @@ ALTER TABLE rag.content_search_documents
 DROP TABLE IF EXISTS catalog.content_videos;
 
 COMMIT;
+
 
