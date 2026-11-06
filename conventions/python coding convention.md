@@ -155,7 +155,7 @@
 4. bool(value), value or default로 미전달·false·0·[]를 합치지 않는다.
 5. nullable만 null을 받는다. Optional/None 기본값 표기만 보고 생략 전용과 null 허용을 같은 것으로 취급하지 않는다.
 6. custom validator가 추가하는 제약도 JSON Schema/OpenAPI와 맞춘다. 일반 입력용 null 거부 helper를 nullable 운영 입력에 그대로 복사하지 않는다.
-7. 일반 형식 오류는422, 내부 webhook 형식 오류는400이다. 업무 충돌·인증·소유권은 API의 별도 코드를 따른다.
+7. 일반 입력 형식 오류는 `400 COMMON_INVALID_INPUT`, 내부 webhook 형식 오류는 400으로 처리한다. 미등록 필드·타입·필수·범위 오류에도 같은 기준을 적용하고, 업무 충돌·인증·소유권은 API의 별도 코드를 따른다. 이전 단일 서버 목업의 422 응답은 과거 구현 이력이며 현행 계약이 아니다.
 8. 기존 검증 오류 변환을 사용하고 입력 원문·비밀값을 응답에 포함하지 않는다.
 
 ### 6.1 JSON 이름을 유지하는 예시 — 제안
@@ -169,10 +169,10 @@ from pydantic import BaseModel, ConfigDict, Field, StrictStr
 class GenreSelection(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    genre_ids: list[StrictStr] = Field(alias="genreIds", min_length=1)
+    genre_ids: list[StrictStr] = Field(alias="genreIds", min_length=3)
 
 
-selection = GenreSelection.model_validate({"genreIds": ["romance"]})
+selection = GenreSelection.model_validate({"genreIds": ["romance", "comedy", "drama"]})
 wire_body = selection.model_dump(by_alias=True)
 ~~~
 
@@ -184,7 +184,7 @@ wire_body = selection.model_dump(by_alias=True)
 
 - 공통 성공·오류 envelope와 requestId를 사용한다. 204는 빈 Response다.
 - 현재 업무 오류는 app.errors.Problem/require와 전역 오류 변환을 사용한다. 각 라우터에서 제각각 오류 JSON을 만들지 않는다.
-- 400·401·403·404·409·422·429·5xx의 의미는 API 명세를 따른다. 타인 소유 리소스는 계약대로404다.
+- 400·401·403·404·409·429·5xx의 의미는 API 명세를 따른다. 타인 소유 리소스는 계약대로404다.
 - 알 수 없는 오류는 HTTP 경계에서500으로 처리한다. 로그에 비밀값·원문 본문을 덧붙이지 않는다.
 - 운영 입력 검증 오류는 입력 내용을 오류 메시지에 복사하지 않는다.
 
@@ -283,7 +283,7 @@ def matches_runtime(
 
 - 범위는 actor·HTTP 메서드·라우트 템플릿이다.
 - 실제 경로 인자와 정규화한 본문을 요청 지문에 포함한다.
-- 같은 키·같은 입력은 결과/요청 참조 재사용, 같은 키·다른 입력은409 IDEMPOTENCY_CONFLICT다.
+- 같은 키·같은 입력은 결과/요청 참조 재사용, 같은 키·다른 입력은 `409 COMMON_IDEMPOTENCY_CONFLICT`다.
 - PROCESSING은 단순 TTL 만료로 병렬 재실행하지 않는다.
 - 키24시간과 원본 대화 보존 기간은 다르다. 키 만료로 원본 이력을 지우지 않는다.
 - 삭제된 persona의 응답 캐시는 무효화한다. 회원 탈퇴·guest 정리 시 관련 키도 함께 제거한다.

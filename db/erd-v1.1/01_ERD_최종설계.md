@@ -6,9 +6,9 @@
 
 ## 제출 상태와 범위
 
-**설계 기준선 최종본**이다. 사용자 수용 및 AI 답변을 반영한 논리·속성·구조 제약을 제공하며, 실제 DB 구축·검색 함수·트리거 구현·권한 적용·마이그레이션·성능 검증 완료본은 아니다.
+**설계 기준선 최종본**이다. 사용자 수용 및 AI 답변을 반영한 논리·속성·구조 제약을 제공하며, 서비스·운영 DB 구축·검색 함수·업무 무결성 트리거·권한·백필·성능 검증 완료본은 아니다. [2026-11-06 검증 기록](07_정적검증.md)에 PostgreSQL 16 + pgvector의 빈 DB 4개 구조 적용과 v1.0→v1.1 content/auth 이행 검증이 기록돼 있다. PostgreSQL 18 및 실제 서비스·운영 검증은 별도 인계한다.
 
-- 인증9 / 채팅14 / 작품25(catalog20·rag3·ingest2) / 운영6. 추천 서비스는 사용자 기록 DB를 별도로 만들지 않는다.
+- 인증9 / 채팅14 / 작품24(catalog19·rag3·ingest2) / 운영6. 추천 서비스는 사용자 기록 DB를 별도로 만들지 않는다.
 - 버전 있는 DB 검색 함수 직접 호출 방향은 사용자가 전달한 AI팀 동의로 양측 합의했다. 구체 인자/반환·보안·수치 설정은 이 제출본의 CN 상세 기준이며 구현 시작 시 AI 코드와 대조한다.
 - 기존 v0.0.18·검토본·원문은 보존했다. AI TV요약만으로 모든 NULL/default를 알 수 없어, v2.1 원천 컬럼 보존과 명시한 CN 상세 선택으로 빈 부분을 닫았다. 출처 구분은04·08 문서를 따른다.
 - row 제약은 선언했고, 콘텐츠당 활성 벡터1개·귀속불변·완전수집 최종화 등 교차행 제약은03 문서의 확정 알고리즘을 Phase 3에서 구현·시험해야 한다. 행CHECK만으로 보장한다고 하지 않는다.
@@ -42,6 +42,10 @@
 | 탈퇴 처리 | 계정 잠금 후 서비스별 비동기 재시도 | API-AUTH-009 202, INT-USER-001 변경 |
 
 `aiGenerated`는 `recommendation_runs.execution_versions.aiGenerated`에 저장하고 `shortage`는 `result_count`와 목표 편수로 계산한다. TV `creator_crew_names`에는 인물 ID가 없으므로 ID를 보강하기 전에는 인물과 연결하지 않고 격리한다.
+
+## 2026-11-06 후속 장르 선택 결정
+
+커스텀 페르소나 생성·취향 수정과 시스템 장르 추천은 모두 중복 없는 유효 장르 ID 3개 이상을 요구한다. 콘텐츠 유형 선택은 개수에 포함하지 않는다. API·Validation 기준을 채팅 서비스의 접수 경계에서 검증하며, 분류별 검색 그룹 각각에 3개를 요구하는 뜻은 아니다. API·서비스 코드 적용과 회귀 검증은 후속 작업이다.
 
 ## API와 DB 이름
 
@@ -844,6 +848,7 @@ CREATE INDEX app_recommendation_runs_idx_2 ON chat.recommendation_runs (conversa
 
 - 채팅 추천이면 request/conversation/actor/persona 전체 조합 FK. 비메시지 추천은 request와conversation 모두 NULL로 저장하는 상세 설계안.
 - 채팅 원본 input_snapshot을 같은 값으로 사용, 처리 도중 현재 설정을 다시 읽어 조건을 바꾸지 않음. 일반 대화는 run 없음.
+- 시스템 장르 추천은 중복 없는 유효 장르 ID 3개 이상을 접수 전에 검증한다. 커스텀 페르소나 생성·취향 수정도 같은 최소 개수를 적용하며, 자연어 검색 그룹마다 3개를 요구하지 않는다.
 - COMPLETED 전에 result_count=자식 개수 확인. rank1..3+UNIQUE로 최대3. 0편 정상·자동완화 없음.
 - 직전 1편이상 성공 결과는 다음 추천 제외 기준. 실패/0편은 기존 기준 유지. 동시 다른 경로 추천의 순서는 서버 완료 순서로 고정하는 상세 설계안.
 
@@ -1467,10 +1472,13 @@ CHECK (tagline IS NULL OR char_length(btrim(tagline)) > 0)
 CHECK (content_group IS NULL OR char_length(btrim(content_group)) > 0)
 CHECK (poster_path IS NULL OR char_length(btrim(poster_path)) > 0)
 CHECK (backdrop_path IS NULL OR char_length(btrim(backdrop_path)) > 0)
+CHECK (video_key IS NULL OR char_length(btrim(video_key)) > 0)
+CHECK (video_name IS NULL OR char_length(btrim(video_name)) > 0)
+CHECK (video_site IS NULL OR char_length(btrim(video_site)) > 0)
 CHECK (video_type IS NULL OR video_type IN ('Trailer','Teaser','Clip'))
 CHECK (video_language IS NULL OR video_language ~ '^[a-z]{2}$')
 CHECK (video_url IS NULL OR video_url ~ '^https://[^[:space:]]+$')
-CHECK (대표 영상 8개 컬럼은 전부 NULL 또는 전부 NOT NULL)
+CHECK ((video_key IS NULL AND video_name IS NULL AND video_type IS NULL AND video_site IS NULL AND video_official IS NULL AND video_language IS NULL AND video_published_at IS NULL AND video_url IS NULL) OR (video_key IS NOT NULL AND video_name IS NOT NULL AND video_type IS NOT NULL AND video_site IS NOT NULL AND video_official IS NOT NULL AND video_language IS NOT NULL AND video_published_at IS NOT NULL AND video_url IS NOT NULL))
 CHECK (status IS NULL OR char_length(btrim(status)) > 0)
 CHECK (original_language IS NULL OR original_language ~ '^[a-z]{2}$')
 CHECK (vote_average BETWEEN 0 AND 10)
@@ -2181,7 +2189,7 @@ FOREIGN KEY (content_id) REFERENCES catalog.contents(content_id) ON DELETE RESTR
 FOREIGN KEY (ott_provider_id) REFERENCES catalog.ott_providers(ott_provider_id) ON DELETE RESTRICT
 CHECK (region ~ '^[A-Z]{2}$')
 CHECK (char_length(btrim(offer_type)) > 0)
-CHECK (external_url IS NULL OR char_length(btrim(external_url)) > 0)
+CHECK (external_url IS NULL OR external_url ~ '^https://[^[:space:]]+$')
 ```
 
 **추가 인덱스**
@@ -2197,7 +2205,7 @@ CHECK (external_url IS NULL OR char_length(btrim(external_url)) > 0)
 
 # v0.0.20 CSV 보완 기준
 
-최신 staging CSV 3개 전수 비교 결과는 `12_최신CSV_테이블_컬럼_매핑표.md`, 변경 및 이행 기준은 `10_v0.0.21_변경목록_및_마이그레이션.md`를 따른다. 구조의 최종 실행 기준은 `06_구조DDL_SQL/01_content_db_schema.sql`이다.
+최신 staging CSV 매핑은 [12번 매핑표](12_최신CSV_테이블_컬럼_매핑표.md), 현행 v1.0→v1.1 변경은 [14번 변경 목록](14_v1.1_변경목록_및_마이그레이션.md)을 따른다. 증분 SQL은 [content_db 15번](15_v1.0_to_v1.1_migration.sql)과 [auth_db 15번](15_v1.0_to_v1.1_migration_auth.sql), 빈 검증 DB의 구조 기준은 [06_구조DDL_SQL/](06_구조DDL_SQL/README.md)이다. 과거 이행 경로는 [먼저읽기](00_먼저읽기.md)의 버전별 변경 확인을 따른다.
 
 - `catalog.contents`: `backdrop_path TEXT NULL`, `is_adult BOOLEAN NOT NULL DEFAULT false` 추가.
 - `catalog.tv_series_details`: `certification_country`, `certification_raw`, `certification_normalized` 추가.
