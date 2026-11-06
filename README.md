@@ -19,12 +19,12 @@ Ureka(kdt-ureka) 서비스 전체가 함께 따르는 **공통 기준 문서**�
 
 | 폴더 | 내용 | 상태 |
 |---|---|---|
-| [requirements/](requirements/) | 요구사항 명세 | 비어 있음 (김규진 작성 예정) |
-| [api/](api/) | 공통 API 규칙, 서비스 간 계약 | 범위만 정함 |
-| [db/](db/) | ERD v0.0.19, 검색 함수 계약 | AI팀과 합의한 기준선 |
-| [architecture/](architecture/) | MSA 구조, 통신·인증 흐름 | Phase 2 설계 |
+| [requirements/](requirements/) | 요구사항 정의서, 미결정 사항 | **v1.0 확정** (2026-11-05) |
+| [api/](api/) | API 명세서, Validation 기준 | **v1.0 확정** (2026-11-05) |
+| [db/](db/) | ERD, 검색 함수 계약 | **v1.0 확정** (= v0.0.21). v0.0.19는 이력 |
+| [architecture/](architecture/) | MSA 구조, 기술 선정 | Phase 2 설계 + 기술선정 v1.0 |
 | [guides/](guides/) | 공통 가이드 (Docker) | |
-| [conventions/](conventions/) | 브랜치·커밋·PR 규칙 | |
+| [conventions/](conventions/) | 브랜치·커밋·PR 규칙, 코딩 컨벤션 | 코딩 컨벤션 v1.0 (Kotlin 컨벤션은 아직 없음) |
 
 ## 변경 방법
 
@@ -32,6 +32,12 @@ Ureka(kdt-ureka) 서비스 전체가 함께 따르는 **공통 기준 문서**�
 2. 문서만 바꾸는 PR은 승인 없이 병합할 수 있다([conventions/](conventions/README.md) 참고). 계약(api/, db/)과 요구사항(requirements/)을 바꾸는 PR은 영향받는 서비스 담당자와 다른 과정(AI·PD) 담당자에게 리뷰를 요청한다.
 3. 병합 후 Notion 결정 요약에 PR 링크를 남긴다.
 4. 계정 ID, 이메일, 키, 토큰, 개인 메모는 커밋하지 않는다.
+
+## v1.0 확정 문서 (2026-11-06 반영)
+
+- 팀 Drive "KT클라우드테크업_팀_ureka"의 확정 문서를 옮겼다. Google Sheets/Docs는 Markdown으로 변환했다.
+- 이제 **이 저장소가 정본**이다. 바꿀 때는 여기 PR이 먼저이고, Drive 원본도 같이 고친다.
+- 옮기면서 고친 것: 채팅 서비스 언어를 **Python 3.12 + FastAPI**로 바로잡았다(기술선정문서, 코딩컨벤션 범위안내. 11/06 송준혁 결정).
 
 ## 출처
 

@@ -1,0 +1,123 @@
+{
+  "type": "object",
+  "properties": {
+    "contract_version": {
+      "const": "rag-search-v1"
+    },
+    "status": {
+      "const": "OK"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "content_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "media_type": {
+            "enum": [
+              "movie",
+              "tv"
+            ]
+          },
+          "semantic_score": {
+            "type": "number"
+          },
+          "final_score": {
+            "type": "number"
+          },
+          "document_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "document_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "embedding_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "embedding_version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "content_id",
+          "media_type",
+          "semantic_score",
+          "final_score",
+          "document_id",
+          "document_version",
+          "embedding_id",
+          "embedding_version"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "properties": {
+        "result_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "mapping_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "policy_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "embedding_profile": {
+          "type": "object",
+          "properties": {
+            "model": {
+              "const": "gemini-embedding-001"
+            },
+            "dimension": {
+              "const": 1024
+            },
+            "document_format": {
+              "const": "title_text"
+            },
+            "query_task": {
+              "const": "RETRIEVAL_QUERY"
+            },
+            "document_task": {
+              "const": "RETRIEVAL_DOCUMENT"
+            }
+          },
+          "required": [
+            "model",
+            "dimension",
+            "document_format",
+            "query_task",
+            "document_task"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "result_count",
+        "mapping_version",
+        "policy_version",
+        "embedding_profile"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "contract_version",
+    "status",
+    "items",
+    "metadata"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:todaymovie:rag-search:v1:result"
+}
