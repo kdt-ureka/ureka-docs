@@ -17,4 +17,15 @@
 - **채팅 서비스 언어**: Python 3.12 + FastAPI (2026-11-05, AI팀 담당). 인증·콘텐츠·운영은 Kotlin/Spring.
 - **메시지 큐**: 현재 범위에서 쓰지 않는다(기술선정 v1.0). 서비스 간 동기화(탈퇴 등)는 HTTP + 재시도 방식.
 
+## 2026-11-06에 추가된 저장소의 역할
+
+- **ureka-ingest (적재 worker)**: content_db의 공용 데이터(`catalog`·`rag`·`ingest`)만 쓴다. 적재 전용 계정을 쓰고, 테이블 구조는 ureka-content Flyway가 만든다(ingest는 DDL을 실행하지 않음). **검색에 노출되게 하는 활성 전환은 content가 제공하는 전용 함수로만** 한다(ERD v1.1 03 인계 3.1). 실행 위치(로컬 1회·EKS Job·CronJob)와 담당은 협의 중.
+- **ureka-common (Kotlin 공통 라이브러리)**: auth·content·ops가 같이 쓰는 JWT 검증·공통 오류·`X-Request-Id`. 업무 로직은 넣지 않는다. GitHub Packages로 발행한다. Python 서비스(chat·recommend)는 쓰지 않으므로 JWT 검증 규칙은 이 저장소의 계약 문서로 맞춘다(작성 예정).
+- **ureka-local (로컬 통합 실행)**: 개발자 노트북용. 배포 설정과 별개다.
+
+## 구현 현황 (2026-11-06)
+
+- content_db: ERD v1.1 정합 Flyway V11 적용(ureka-content#12). 적재 전용 권한·활성 전환 함수 V12는 ureka-content#14에서 진행 중.
+- pgvector 확장은 현재 Flyway 설정상 `catalog` 스키마에 설치된다. 검색 함수·권한 설계 때 위치를 다시 정한다.
+
 CI/CD·시크릿, 관측, 카나리·백업 설계(Phase 2)는 아직 옮기지 않았다.

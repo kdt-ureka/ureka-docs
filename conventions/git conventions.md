@@ -276,7 +276,7 @@ docs: 서비스별 로컬 실행 가이드 정리
 |---|---|---|---|
 | 먼저 | 브랜드·저장소명 | Ureka / kdt-ureka / ureka-* | 확정 |
 | 먼저 | README 구성 | 역할, 스택, 실행, 환경 변수, 검증, 미구현 범위 | 제안 |
-| 먼저 | 실행·검증 명령 | JVM은 Wrapper 사용, npm은 lockfile과 함께 npm ci 사용 | 제안 |
+| 먼저 | 실행·검증 명령 | JVM은 Wrapper 사용, 프론트는 pnpm으로 `pnpm-lock.yaml`과 함께 `pnpm install --frozen-lockfile` 사용(2026-11-06 npm에서 전환), Python은 해시 고정 requirements로 설치 | 제안 |
 | 먼저 | 비밀값 관리 | 실제 .env·키는 커밋하지 않고 .env.example에는 이름과 안전한 예시만 제공 | 제안 |
 | 먼저 | 로컬 포트·Compose | 서비스별 포트와 형제 디렉터리 경로를 한 문서에서 관리 | 제안 |
 | 먼저 | 도구·버전 | Java·Kotlin·Spring·Node·패키지 관리자 기준 버전과 변경 절차 공유 | 제안 |

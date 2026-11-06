@@ -15,6 +15,25 @@ Ureka(kdt-ureka) 서비스 전체가 함께 따르는 **공통 기준 문서**�
 - 서비스 저장소의 문서는 여기의 계약을 **구현**한 결과다. 계약을 바꾸려면 먼저 여기에 PR을 올린다.
 - 서비스 저장소에 같은 내용을 복사하지 않고 링크한다.
 
+## 저장소 목록 (kdt-ureka, 2026-11-06)
+
+| 저장소 | 역할 | 언어·도구 | 담당 |
+|---|---|---|---|
+| `ureka-auth` | 인증: 가입·로그인·토큰(JWT 발급)·약관·탈퇴 | Kotlin·Spring | 김규진 |
+| `ureka-content` | 작품·검색·선택지·OTT, content_db Flyway | Kotlin·Spring (JPA + QueryDSL) | 송준혁 |
+| `ureka-ops` | 운영·관리자: 알림·장애·공지 | Kotlin·Spring | 조현우 |
+| `ureka-chat` | 대화·페르소나·추천 호출 | Python·FastAPI | 박준우 |
+| `ureka-recommend` | AI 추천 (채팅만 호출하는 내부 API) | Python·FastAPI | 박준우 |
+| `ureka-frontend` | 사용자·관리자 화면 | React·Vite·pnpm | 조현우 |
+| `ureka-ingest` | 작품 수집·적재·임베딩 worker | Python | 미정 (AI팀·CN 협의) |
+| `ureka-common` | Kotlin 서비스 공통 라이브러리 (JWT 검증·공통 오류·요청 ID) | Kotlin | 김규진 |
+| `ureka-gitops` | 인프라(Terraform)·Helm·Argo CD. **PUBLIC** | Terraform·Helm | 송준혁 |
+| `ureka-local` | 개발자용 로컬 통합 실행 (Compose·seed·흐름 확인). 배포 대상 아님 | Docker Compose | 송준혁 |
+| `ureka-docs` | 공통 기준 문서 (이 저장소) | Markdown | 전원 |
+
+- 저장소는 한 폴더에 나란히 clone한다. `AGENTS.md`의 `../ureka-docs/` 경로와 `ureka-local` compose가 이 배치를 가정한다.
+- 로컬은 ureka-local(Compose)로 기능·E2E를 확인하고, 배포 구조는 ureka-gitops + kind로 검증한다.
+
 ## 폴더
 
 | 폴더 | 내용 | 상태 |
