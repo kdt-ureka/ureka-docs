@@ -23,9 +23,9 @@
 - **ureka-common (Kotlin 공통 라이브러리)**: auth·content·ops가 같이 쓰는 JWT 검증·공통 오류·`X-Request-Id`. 업무 로직은 넣지 않는다. GitHub Packages로 발행한다. Python 서비스(chat·recommend)는 쓰지 않으므로 JWT 검증 규칙은 이 저장소의 계약 문서로 맞춘다(작성 예정).
 - **ureka-local (로컬 통합 실행)**: 개발자 노트북용. 배포 설정과 별개다.
 
-## 구현 현황 (2026-11-06)
+## 구현 현황 (2026-11-08)
 
-- content_db: ERD v1.1 정합 Flyway V11 적용(ureka-content#12). 적재 전용 권한·활성 전환 함수 V12는 ureka-content#14에서 진행 중.
+- content_db: ERD v1.1 정합 Flyway V11 적용(ureka-content#12), 적재 전용 권한·활성 전환 함수 V12 적용(ureka-content#14, 2026-11-06 병합).
 - pgvector 확장은 현재 Flyway 설정상 `catalog` 스키마에 설치된다. 검색 함수·권한 설계 때 위치를 다시 정한다.
 
 CI/CD·시크릿, 관측, 카나리·백업 설계(Phase 2)는 아직 옮기지 않았다.
