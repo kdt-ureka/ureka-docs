@@ -16,6 +16,8 @@
 
 refresh는 auth만 읽는다. 다른 서비스는 refresh를 받지도 검사하지도 않는다.
 
+사용자 JWT를 받는 서비스는 auth, chat, content, ops다. **recommend는 사용자 JWT를 받지 않는다.** chat이 부르는 내부 서비스이며 기존 내부 인증(`X-Internal-Token`)을 쓴다. 내부 토큰을 없앨지는 NetworkPolicy 검증 조건을 따른다.
+
 ## 2. 형식과 서명
 
 - 서명 알고리즘은 **RS256만** 허용한다. 헤더의 `alg`가 RS256이 아니면 거부한다(`none`, `HS256` 포함).
@@ -35,6 +37,8 @@ refresh는 auth만 읽는다. 다른 서비스는 refresh를 받지도 검사하
 | `exp` | 만료 시각 | number (초) | `iat` + 15분 | `iat` + 7일 | 지났으면 401 `AUTH_TOKEN_EXPIRED` |
 
 모든 클레임은 auth가 발급할 때 채운다. 받는 쪽은 읽기만 한다. 필수 여부: `fid`는 회원만, 나머지는 회원·비회원 모두 필수.
+
+**`aud`(audience)는 발급하지 않고, 받는 쪽도 요구하지 않는다.** 모든 서비스가 같은 발급자(`ureka-auth`)의 공통 access 토큰을 받는 구조라서 토큰을 서비스별로 나누지 않는다. 받는 쪽은 서명·발급자·만료·종류와 기능별 권한만 검사한다.
 
 - `iss`, `sub`, `iat`, `exp`는 JWT 표준(RFC 7519) 클레임이다.
 - `actor_id`, `typ`, `fid`는 이 프로젝트가 정한 클레임이다. 페이로드의 `typ`는 JWT 헤더의 `typ`와 다른 값이다.
@@ -92,16 +96,29 @@ refresh는 auth만 읽는다. 다른 서비스는 refresh를 받지도 검사하
 
 ## 4. 받는 쪽 검증 순서
 
-1·2·3·4는 모든 서비스가 반드시 한다.
+1~5는 사용자 JWT를 받는 모든 서비스가 한다. 6은 auth만 한다.
 
 1. **서명**: `alg`가 RS256이고 공개키로 서명이 맞는가 → 아니면 401 `AUTH_UNAUTHORIZED`
 2. **발급자**: `iss == "ureka-auth"` → 아니면 401 `AUTH_UNAUTHORIZED`
 3. **만료**: 현재 시각 < `exp` → 아니면 401 `AUTH_TOKEN_EXPIRED`
 4. **종류**: `typ`가 `"access"` 또는 `"guest"` → 아니면 401 `AUTH_UNAUTHORIZED`
-5. **회원 전용 기능**: `typ == "access"` → 아니면 401 `AUTH_UNAUTHORIZED`
-6. **회원 계열 확인**: `typ == "access"`이면 auth Redis에 `auth:family:{fid}` 키가 있는가 → 없으면 401 `AUTH_UNAUTHORIZED`
+5. **회원 전용 기능**: `typ == "access"` → 유효한 guest 토큰이면 403 `AUTH_FORBIDDEN`
+6. **회원 계열 확인 (auth만)**: `typ == "access"`이면 auth Redis에 `auth:family:{fid}` 키가 있는가 → 없으면 401 `AUTH_UNAUTHORIZED`. Redis를 확인할 수 없으면 503 `COMMON_SERVICE_UNAVAILABLE`
 
-6은 로그아웃·탈퇴한 회원의 access 토큰을 **만료 전에 즉시** 막는다. Redis를 확인할 수 없으면 통과시키지도 401을 내지도 않고 503 `COMMON_SERVICE_UNAVAILABLE`로 응답한다(폐기 여부를 모르는 채로 판단하지 않는다). 현재 Kotlin 서비스(auth, content)가 ureka-common으로 수행한다. Python 서비스와 프록시 적용 방식은 [미결정](#11-미결정)이다.
+5에서 401이 아니라 403인 이유: guest 토큰은 위조가 아니라 유효한 토큰이다. 누구인지는 확인됐고 권한만 없다. 401을 받으면 클라이언트가 guest 토큰을 무효로 보고 버린 뒤 새로 받는데(새 actor), 그러면 그 비회원의 데이터가 끊긴다.
+
+### 로그아웃 후 access 토큰
+
+auth 외 서비스는 6을 하지 않는다. auth의 Redis는 auth 전용 저장소이고, 다른 서비스가 직접 읽으면 서비스 간 저장소 공유가 되어 NetworkPolicy·시크릿 경계가 깨진다.
+
+그 결과:
+
+- 정상 사용자는 로그아웃 즉시 쓸 수 없다. 클라이언트가 access 토큰을 버리고, refresh는 auth가 즉시 무효화한다.
+- **로그아웃 전에 복사된 access 토큰은 만료(최대 15분)까지 auth 외 서비스를 통과할 수 있다.** 이 위험을 받아들인다.
+- auth는 6을 계속 하므로 계정 정보 조회·수정·탈퇴는 로그아웃 즉시 막힌다.
+- 탈퇴 후 복사된 토큰으로 생긴 데이터를 지우기 위해, 탈퇴 정리(INT-USER-001)는 access 수명이 지난 뒤 한 번 더 보낸다.
+
+노출을 줄여야 하면 [11절](#11-미결정)의 보완 경로를 따른다.
 
 ### `actor_id`가 없는 토큰
 
@@ -134,9 +151,11 @@ if actor_id is None:
 
 | 상황 | HTTP | `error.code` |
 |---|---|---|
-| 토큰 없음, 형식·서명·발급자·종류 오류, 계열 무효 | 401 | `AUTH_UNAUTHORIZED` |
+| 토큰 없음, 형식·서명·발급자·종류 오류 | 401 | `AUTH_UNAUTHORIZED` |
 | 만료 | 401 | `AUTH_TOKEN_EXPIRED` |
-| 회원 계열 확인 불가 (Redis 장애) | 503 | `COMMON_SERVICE_UNAVAILABLE` |
+| 유효한 guest 토큰으로 회원 전용 기능 접근 | 403 | `AUTH_FORBIDDEN` |
+| (auth만) 로그인 계열 무효 | 401 | `AUTH_UNAUTHORIZED` |
+| (auth만) 로그인 계열 확인 불가 (Redis 장애) | 503 | `COMMON_SERVICE_UNAVAILABLE` |
 
 ## 6. 공개키 배포
 
@@ -216,8 +235,9 @@ GET  /api/auth/v1/account-availability
 
 ## 11. 미결정
 
-- **회원 계열 확인(4절 6번)을 Python 서비스와 프록시에서 어떻게 할지.** 서명만 보는 방식(프록시 포함)은 Redis를 확인하지 않아서, 로그아웃 후에도 access 토큰이 만료(최대 15분)까지 통과한다. 선택지: 앱에서 Redis 확인 유지 / auth에 확인 요청 / 최대 15분 허용.
+- **로그아웃 후 access 즉시 차단의 보완 경로.** 지금은 하지 않는다([4절](#로그아웃-후-access-토큰)). 필요해지면 (1) access 수명을 줄이거나 (2) auth 확인 API(introspection)를 둔다. (2)를 택하면 요청·응답, 토큰 무효와 확인 서비스 장애의 구분, 적용 서비스 범위를 이 문서에 정하고, 장애 시에는 통과시키지 않고 503 `COMMON_SERVICE_UNAVAILABLE`로 처리한다. (2)는 요청마다 auth를 호출하므로 auth 장애가 받는 서비스 장애로 번진다는 점을 함께 검토한다.
 - **JWKS 엔드포인트 도입 시점.**
+- **비회원 토큰 발급 제한.** `/guest-tokens`는 토큰 없이 열려 있고 호출마다 `auth.actors`에 행이 생긴다. 반복 호출로 행이 쌓이지 않도록 IP 기준 발급 제한(429 `RATE_LIMITED`)을 후속으로 둔다. Ingress·WAF 쪽 제한은 CN이 검토한다.
 - **비회원 만료 정리.** 만료된 GUEST actor의 데이터 정리(INT-USER-001, `subjectKind: GUEST`)를 언제·누가 보낼지. 원래 명세는 "비회원은 actor_id를 보낸다"고만 정했다.
 
 ## 12. 현재 구현과의 차이
@@ -230,3 +250,16 @@ auth 반영 작업(이 문서 병합 후)으로 맞춘다.
 | 가입 시 actor | 만들지 않음 | MEMBER actor 생성 |
 | 비회원 발급 시 actor | 만들지 않음 (토큰 안의 UUID만) | GUEST actor 생성, 토큰 해시 저장 |
 | 탈퇴 정리 호출 | `DELETE /internal/v1/actors/{actorId}` | `PUT /internal/v1/subject-cleanups/{cleanupRequestId}` |
+| 탈퇴 정리 재전송 | 없음 | access 수명이 지난 뒤 한 번 더 |
+| 비회원이 회원 전용 기능 (auth·content) | 401 `AUTH_UNAUTHORIZED` | 403 `AUTH_FORBIDDEN` |
+| content의 로그인 계열 확인 | auth Redis를 직접 읽음 (ureka-common `TokenRevocationChecker`) | 하지 않음. content의 auth Redis 연결 제거 |
+
+chat은 chat#12에서 맞춘다(chat 담당).
+
+| 항목 | chat#12 현재 | 이 계약 |
+|---|---|---|
+| `sub` | actor_id | 회원은 user_id, 비회원은 actor_id. actor_id는 `actor_id` 클레임으로 읽는다 |
+| 클레임 이름 | `actorId`·`kind`·`userId` (camelCase) | `actor_id`·`typ` (3절) |
+| `aud` | `ureka-chat` 필수 | 발급하지 않고 요구하지 않는다 |
+| `iss` | `ureka-local` | `ureka-auth` |
+| 탈퇴 정리 본문 | `Cleanup` 모델이 `extra="forbid"`라 `actorId`가 오면 422 | `actorId`를 받는다 |
