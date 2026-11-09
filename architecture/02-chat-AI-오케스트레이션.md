@@ -24,6 +24,8 @@ recommend가 반환하는 근거는 검색·선정 설명 자료이며 사용자
 
 `INT-REC-001 POST /internal/v1/recommendations`는 검색 전용 계약으로 바뀐다. 구 계약의 `responseType`, `replyText`, `recommendations: null`, 사용자용 `reason`을 반환하지 않는다. 일반 대화에서는 이 API를 호출하지 않는다. 서비스 동시 전환 또는 명시적 계약 버전 검증 없이 구 응답을 새 응답으로 간주하지 않는다.
 
+배포된 적 없는 계약이므로 URL은 `/internal/v1/recommendations`의 v1을 유지한다. 요청·응답 형식의 구분은 `contractVersion`으로 하며, 이번 검색 전용 계약의 값은 `recommend-search-v2`다.
+
 요청 예시:
 ```json
 {"contractVersion":"recommend-search-v2","requestId":"trace-id","deadlineAt":"2026-11-08T18:00:15+09:00","query":"검색용 질의","preferences":{},"conditions":{},"excludedContentIds":[],"targetCount":3}
