@@ -2,7 +2,7 @@
 
 상태: **초안** (PR 검토 중) · 작성 2026-11-09 · 발급 서비스: `ureka-auth`
 
-토큰을 받는 서비스가 **auth 코드를 열지 않고** 검사하고 해석할 수 있도록 정한다. 받는 쪽은 Kotlin 서비스(ureka-common), Python 서비스(chat·recommend), 이후 도입할 수 있는 프록시까지 포함한다.
+토큰을 받는 서비스가 **auth 코드를 열지 않고** 검사하고 해석할 수 있도록 정한다. 받는 쪽은 사용자 JWT를 받는 서비스, 즉 Kotlin 서비스(auth·content·ops, ureka-common), Python 서비스 chat, 이후 도입할 수 있는 프록시다. recommend는 사용자 JWT를 받지 않는 내부 서비스로 `X-Internal-Token`으로 인증하므로 이 문서의 검증 대상이 아니다([1절](#1-토큰-종류)).
 
 이 문서는 목표 상태다. 현재 auth 구현과 다른 점은 맨 끝 [현재 구현과의 차이](#12-현재-구현과의-차이)에 적었다.
 
@@ -18,6 +18,22 @@ refresh는 auth만 읽는다. 다른 서비스는 refresh를 받지도 검사하
 
 사용자 JWT를 받는 서비스는 auth, chat, content, ops다. **recommend는 사용자 JWT를 받지 않는다.** chat이 부르는 내부 서비스이며 기존 내부 인증(`X-Internal-Token`)을 쓴다. 내부 토큰을 없앨지는 NetworkPolicy 검증 조건을 따른다.
 
+### 내부 호출 인증 (`X-Internal-Token`, 참고)
+
+서비스끼리 `/internal/...`을 부를 때는 사용자 JWT가 아니라 공유 토큰을 쓴다. **이 문서가 새로 정하는 규칙이 아니라 기존 규칙의 요약이다.** 원문은 [API 명세서](ureka_API명세서_v1.0.md) 공통 규칙(인증·내부망), [기술선정문서](../architecture/기술선정문서_v1.0.md), [미결정사항](../requirements/ureka_미결정사항_v1.0.md)이다.
+
+| 항목 | 규칙 |
+|---|---|
+| 적용 경로 | `/internal/**`. 사용자 JWT는 보지 않는다 |
+| 헤더 | `X-Internal-Token: <토큰>` |
+| 값 | 모든 서비스가 같은 값 하나를 공유한다. 환경 변수 `INTERNAL_SERVICE_TOKEN` |
+| 받는 쪽 검사 | 설정된 값과 헤더 값이 같은가(상수 시간 비교). 헤더 없음, 불일치, **받는 쪽에 값이 설정되지 않음** → 401 `AUTH_UNAUTHORIZED` |
+| 보내는 쪽 | auth → chat·content·ops (탈퇴 정리 INT-USER-001), chat → recommend (INT-REC-*) |
+| 외부 노출 | `/internal`은 Ingress로 열지 않는다. 외부 경로는 `/api/{서비스}/v1/...`만 |
+| 최종 기준 | 서비스 간 HTTP의 최종 기준은 ClusterIP와 NetworkPolicy다. EKS 차단 테스트 전까지 토큰을 함께 검사하고, 확인 후 코드에서 제거한다 |
+
+공유 토큰 하나라서 받는 쪽은 "우리 서비스 중 하나"까지만 알고 **어느 서비스인지는 모른다.** 그래서 "INT-USER-001은 auth만 부를 수 있다" 같은 호출자별 제한은 이 방식으로 걸 수 없다.
+
 ## 2. 형식과 서명
 
 - 서명 알고리즘은 **RS256만** 허용한다. 헤더의 `alg`가 RS256이 아니면 거부한다(`none`, `HS256` 포함).
@@ -32,7 +48,7 @@ refresh는 auth만 읽는다. 다른 서비스는 refresh를 받지도 검사하
 | `sub` | 누구에 대한 토큰인가 | UUID string | `user_id` (`auth.accounts.user_id`) | `actor_id` | content가 회원 `user_id`로 쓴다 |
 | `actor_id` | 회원·비회원 공통 소유자 ID | UUID string | `actor_id` (`auth.actors.actor_id`) | `actor_id` (`sub`와 같은 값) | chat이 쓴다. 없으면 [아래](#actor_id가-없는-토큰) |
 | `typ` | 토큰 종류 | string | `"access"` | `"guest"` | 둘 다 아니면 401. 회원 전용 기능은 `"access"`만 |
-| `fid` | 로그인 계열 ID. 로그인 한 번에 하나, 재발급해도 유지 | UUID string | 있음 | 없음 | Redis `auth:family:{fid}`가 없으면 401, 확인할 수 없으면 503 |
+| `fid` | 로그인 계열 ID. 로그인 한 번에 하나, 재발급해도 유지 | UUID string | 있음 | 없음 | auth만 Redis `auth:family:{fid}`로 계열을 확인한다([4절](#4-받는-쪽-검증-순서) 6번). 다른 서비스는 확인하지 않는다 |
 | `iat` | 발급 시각 | number (초) | 발급 시각 | 발급 시각 | 참고용 |
 | `exp` | 만료 시각 | number (초) | `iat` + 15분 | `iat` + 7일 | 지났으면 401 `AUTH_TOKEN_EXPIRED` |
 
@@ -79,10 +95,13 @@ refresh는 auth만 읽는다. 다른 서비스는 refresh를 받지도 검사하
 로그인          access ①  fid = 019a6b3c-...
 15분 뒤 재발급   access ②  fid = 019a6b3c-...   (같은 값)
 15분 뒤 재발급   access ③  fid = 019a6b3c-...   (같은 값)
-로그아웃         Redis의 auth:family:019a6b3c-... 삭제 → ①②③ 모두 즉시 무효
+로그아웃         Redis의 auth:family:019a6b3c-... 삭제
+                 → auth:       ①②③ 즉시 거부
+                 → auth 외:    복사된 ①②③은 각자 만료(발급 후 15분)까지 통과
 ```
 
 - auth는 로그인할 때 Redis에 `auth:family:{fid}` 키를 만든다. 키가 있으면 그 로그인이 살아 있다는 뜻이다.
+- 이 키는 auth 전용이다. auth만 확인하며, 다른 서비스에서는 `fid`가 계열 확인에 쓰이지 않는다([로그아웃 후 access 토큰](#로그아웃-후-access-토큰)).
 - 로그아웃하거나 refresh 재사용(탈취 의심)이 감지되면 auth가 키를 지운다. 탈퇴하면 그 회원의 모든 계열을 지운다.
 - 기기마다 따로 로그인하면 `fid`가 따로 생긴다. 한 기기에서 로그아웃해도 다른 기기는 유지된다.
 - 비회원 토큰에는 `fid`가 없다. 로그인이 없어서다.
@@ -262,4 +281,4 @@ chat은 chat#12에서 맞춘다(chat 담당).
 | 클레임 이름 | `actorId`·`kind`·`userId` (camelCase) | `actor_id`·`typ` (3절) |
 | `aud` | `ureka-chat` 필수 | 발급하지 않고 요구하지 않는다 |
 | `iss` | `ureka-local` | `ureka-auth` |
-| 탈퇴 정리 본문 | `Cleanup` 모델이 `extra="forbid"`라 `actorId`가 오면 422 | `actorId`를 받는다 |
+| 탈퇴 정리 본문 | `Cleanup` 모델이 `extra="forbid"`라 `actorId`가 오면 400 `COMMON_INVALID_INPUT` | `actorId`를 받는다 |

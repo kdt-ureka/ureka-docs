@@ -23,7 +23,7 @@
 ## 2026-11-06에 추가된 저장소의 역할
 
 - **ureka-ingest (적재 worker)**: content_db의 공용 데이터(`catalog`·`rag`·`ingest`)만 쓴다. 적재 전용 계정을 쓰고, 테이블 구조는 ureka-content Flyway가 만든다(ingest는 DDL을 실행하지 않음). **검색에 노출되게 하는 활성 전환은 content가 제공하는 전용 함수로만** 한다(ERD v1.1 03 인계 3.1). 담당(2026-11-09 결정): 적재 로직·임베딩은 AI팀, DB 계약(content Flyway·적재 전용 권한)과 실행 환경(Job/CronJob·시크릿)은 CN(송준혁). 수집 주기: 실운영 기준 3일마다 변경분 최신화(2026-11-05 AI팀과 합의). 프로젝트 기간에는 EKS·로컬 환경을 켤 때 변경분을 한 번 최신화한다(실행 위치는 Job/CronJob 중 결정 예정).
-- **ureka-common (Kotlin 공통 라이브러리)**: auth·content·ops가 같이 쓰는 JWT 검증·공통 오류·`X-Request-Id`. 업무 로직은 넣지 않는다. GitHub Packages로 발행한다. Python 서비스(chat·recommend)는 쓰지 않으므로 JWT 검증 규칙은 이 저장소의 계약 문서([api/JWT_actor_계약_v1.0.md](../api/JWT_actor_계약_v1.0.md))로 맞춘다.
+- **ureka-common (Kotlin 공통 라이브러리)**: auth·content·ops가 같이 쓰는 JWT 검증·공통 오류·`X-Request-Id`. 업무 로직은 넣지 않는다. GitHub Packages로 발행한다. Python 서비스(chat·recommend)는 쓰지 않는다. 사용자 JWT를 받는 chat은 이 저장소의 계약 문서([api/JWT_actor_계약_v1.0.md](../api/JWT_actor_계약_v1.0.md))로 맞추고, recommend는 사용자 JWT를 받지 않는다(`X-Internal-Token`).
 - **ureka-local (로컬 통합 실행)**: 개발자 노트북용. 배포 설정과 별개다.
 
 ## 구현 현황 (2026-11-08)
