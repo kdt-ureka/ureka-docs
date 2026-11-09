@@ -50,7 +50,7 @@
 | 응답 | null과 목록 | 값이 없으면 null, 빈 목록은 [] 로 보낸다. |  |  |  |
 | 목록 | 커서 | limit 기본 20, 범위 1~100. 응답은 { items, nextCursor }다. | ?limit=20&cursor=abc |  |  |
 | 운영 | 요청 추적 | X-Request-Id를 받거나 만들고 내부 호출에 전달한다. meta.requestId와 같은 값이다. |  |  |  |
-| 운영 | 재시도 | 한 계층에서만 재시도한다. 외부 AI 재시도는 추천 서비스만 한다. |  |  |  |
+| 운영 | 재시도 | 각 서비스는 자신이 호출한 외부 AI만 재시도한다. 실패 시 호출별 기본 최대3회·설정상 절대최대4회(최초·SDK 시도 포함), 성공 즉시 종료. 전체 15초 안에서 수행하며 chat은 recommend HTTP 전체를 재시도하지 않는다. |  |  |  |
 | 운영 | 멱등성 | 부수 효과가 큰 요청은 Idempotency-Key를 받고 24시간 보존한다. |  |  |  |
 | 운영 | CORS | dev와 prod는 같은 도메인을 쓰고 로컬은 Vite 프록시를 쓴다. 서비스별 CORS는 두지 않는다. |  |  |  |
 | 공통 오류 | 상태 코드 | 에러 코드 | 상황 | 응답 본문 | 프론트 처리 |
@@ -178,8 +178,8 @@
 
 | API ID | 버전 | 호출 | 메서드 | URL | 인증 | Path 파라미터 | Query 파라미터 | 요청 헤더 | 요청 본문 | 상태 코드 | 상황 | 응답 헤더 | 응답 본문 | 요구사항 ID | 화면 ID | 상태 | 비고 | 관련 테이블 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| INT-REC-001 | v1 | chat → 추천 | POST | /internal/v1/recommendations | 내부망 |  |  | Content-Type: application/json<br>X-Request-Id: {값}<br>X-Internal-Token: {토큰} | { "requestId": "string", "personaType": "custom", "personaInstructions": "string", "preferences": {}, "text": "string", "conditions": {}, "conversationMessages": [], "excludedContentIds": [], "targetCount": 3 } | 200.0 | 처리 성공 |  | { "responseType": "RECOMMEND", "replyText": "string", "recommendations": [{ "contentId": "string", "reason": "string" }], "promptVersion": "string", "modelVersion": "string" } | CHAT-002, CHAT-003, REC-001, REC-004, REC-005 |  | 초안 | 첫 구현은 JSON 1회. recommendations 키는 필수이며 null은 일반 대화, []는 추천 0편 | 없음 (추천은 사용자 기록 DB 없음) |
-| INT-REC-002 | v1 | chat → 추천 | POST | /internal/v1/persona-profiles | 내부망 |  |  | Content-Type: application/json<br>X-Request-Id: {값}<br>X-Internal-Token: {토큰} | { "requestId": "string", "preferences": {} } | 200.0 | 생성 성공 |  | { "name": "string", "description": "string", "personaInstructions": "string" } | REC_SETUP-006 |  | 초안 |  | 없음 (추천은 사용자 기록 DB 없음) |
+| INT-REC-001 | v1 | chat → 추천 | POST | /internal/v1/recommendations | 내부망 |  |  | Content-Type: application/json<br>X-Request-Id: {값}<br>X-Internal-Token: {토큰} | { "contractVersion": "recommend-search-v2", "requestId": "string", "deadlineAt": "ISO8601", "query": "string", "preferences": {}, "conditions": {}, "excludedContentIds": [], "targetCount": 3 } | 200.0 | 검색 성공 |  | { "contractVersion": "recommend-search-v2", "candidates": [{ "contentId": "uuid", "evidence": [] }], "metadata": { "resultCount": 1, "mappingVersion": "string", "policyVersion": "string", "embeddingProfile": {} } } | REC-001, REC-004, REC-005 |  | 초안 | 일반 대화는 호출하지 않음. 정상0건은 candidates=[]; 답변·추천 이유는 chat 생성. 상세는 architecture/02-chat-AI-오케스트레이션.md | 없음 (사용자 기록 DB 없음) |
+| INT-REC-002 | v1 | 구 chat → 추천 | POST | /internal/v1/persona-profiles | 내부망 |  |  |  |  |  | 구 계약 |  |  | REC_SETUP-006 |  | 대체됨 | 2026-11-08 이후 신규 호출 금지. 페르소나 생성은 chat 내부 외부 AI 어댑터가 담당. 외부 API-CHAT-005는 유지 | 없음 |
 | INT-CONTENT-001 | v1 | 추천 → content_db | DB 함수 | rag.search_contents_v1(p_query_embedding, p_spec) | 전용 DB 역할 |  |  |  | { "p_query_embedding": "vector(1024)", "p_spec": { "contract_version": "rag-search-v1", "mapping_version": "string", "policy_version": "string", "filter_groups": [], "release_date_ranges": [{ "from": "2020-01-01", "to": "2029-12-31" }], "ott_provider_ids": [], "excluded_content_ids": [], "region": "KR", "offer_type": "flatrate", "candidate_limit": 20 } } | 결과 | 검색 성공 |  | { "contract_version": "rag-search-v1", "status": "OK", "items": [{ "content_id": "uuid", "media_type": "movie", "semantic_score": 0.9, "final_score": 0.9 }], "metadata": {} } | REC-001, REC-005 |  | 초안 | HTTP API가 아니다. 상세는 [ERD v1.1 검색 함수 정의서](../db/erd-v1.1/02_검색함수_인터페이스_정의서.md)를 따른다 | rag.content_embeddings, rag.content_search_documents, rag.rerank_policies, catalog.contents, catalog.content_ott_availability |
 | INT-CONTENT-002 | v1 | chat → content | GET | /internal/v1/contents | 내부망 |  | contentIds: string[]<br>ottProviderIds?: string[] | X-Request-Id: {값}<br>X-Internal-Token: {토큰} |  | 200.0 | 조회 성공 |  | { "items": [{ "content": {}, "watchProviders": [], "externalRating": null }] } | REC-005 |  | 초안 | 없는 ID는 제외. content는 API-CONTENT-002의 출연진 배역, 프로필, TV 등급을 포함한다 | catalog.contents, catalog.movie_details, catalog.tv_series_details, catalog.content_genres, catalog.content_credits, catalog.people, catalog.content_ott_availability, catalog.ott_providers |
 | INT-CONTENT-003 | v1 | chat → content | GET | /internal/v1/contents/{contentId}/watch-links/{ottProviderId} | 내부망 | contentId: string<br>ottProviderId: string |  | X-Request-Id: {값}<br>X-Internal-Token: {토큰} |  | 200.0 | 조회 성공 |  | { "contentId": "string", "ottProviderId": "string", "targetUrl": "string" } | REC-009 |  | 초안 | 링크 없음 404 | catalog.content_ott_availability, catalog.ott_providers |
@@ -192,7 +192,7 @@
 |---|---|---|---|---|---|
 | 1.0 | 장르 추천 한도 | 비회원 3회, 회원 10회 | API-CHAT-008, API-CHAT-016 | 실제 비용과 체험 횟수 확인 | 임시 |
 | 2.0 | AI 수집 데이터 | 최종 영화·TV CSV를 적재한다 | API-CONTENT-001, API-CONTENT-002, INT-CONTENT-001 | 없음 | 확정 |
-| 3.0 | chat → 추천 시간 제한 | 전체 p95 5초 목표, 요청 예산 10초. 단계별 값은 실측 후 확정 | INT-REC-001 | 시간 제한 값 | 대기 |
+| 3.0 | chat → 추천 시간 제한 | 전체 p95 5초는 측정 목표, 전체 처리 기한 15초. 단계별 값은 남은 기한 내 적용 | INT-REC-001 | 시간 제한 값 | 대기 |
 | 4.0 | 추천 스트리밍 | JSON 1회 | INT-REC-001 | 토큰 단위 전송 시점 | 대기 |
 | 5.0 | 관리자 계정 발급 | role=ADMIN | API-OPS-001~013 | 계정 발급 방식 | 대기 |
 | 6.0 | 관리자 IP 제한 | 미적용 | /api/admin | 적용 여부 | 대기 |
