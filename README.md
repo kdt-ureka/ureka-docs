@@ -23,7 +23,7 @@ Ureka(kdt-ureka) 서비스 전체가 함께 따르는 **공통 기준 문서**�
 | `ureka-content` | 작품·검색·선택지·OTT, content_db Flyway | Kotlin·Spring (JPA + QueryDSL) | 코드·마이그레이션: AI팀(Joonkwakk) / CI·Docker·DB 권한·배포: 송준혁 |
 | `ureka-ops` | 운영·관리자: 알림·장애·공지 | Kotlin·Spring | 조현우 |
 | `ureka-chat` | 대화·페르소나·추천 호출 | Python·FastAPI | 박준우 |
-| `ureka-recommend` | AI 추천 (채팅만 호출하는 내부 API) | Python·FastAPI | 박준우 |
+| `ureka-recommend` | AI 추천 (채팅만 호출하는 내부 API) | Python·FastAPI | 나종원 |
 | `ureka-frontend` | 사용자·관리자 화면 | React·Vite·pnpm | 조현우 |
 | `ureka-ingest` | 작품 수집·적재·임베딩 worker | Python | 적재 로직·임베딩: AI팀(Joonkwakk) / DB 계약·실행 환경: 송준혁 |
 | `ureka-common` | Kotlin 서비스 공통 라이브러리 (JWT 검증·공통 오류·요청 ID) | Kotlin | 김규진 |
