@@ -28,7 +28,7 @@ refresh는 auth만 읽는다. 다른 서비스는 refresh를 받지도 검사하
 | 헤더 | `X-Internal-Token: <토큰>` |
 | 값 | 모든 서비스가 같은 값 하나를 공유한다. 환경 변수 `INTERNAL_SERVICE_TOKEN` |
 | 받는 쪽 검사 | 설정된 값과 헤더 값이 같은가(상수 시간 비교). 헤더 없음, 불일치, **받는 쪽에 값이 설정되지 않음** → 401 `AUTH_UNAUTHORIZED` |
-| 보내는 쪽 | auth → chat·content·ops (탈퇴 정리 INT-USER-001), chat → recommend (INT-REC-*) |
+| 보내는 쪽 | auth → chat·content·ops (탈퇴 정리 INT-USER-001), chat → recommend (INT-REC-*), chat → content (INT-CONTENT-002·003) |
 | 외부 노출 | `/internal`은 Ingress로 열지 않는다. 외부 경로는 `/api/{서비스}/v1/...`만 |
 | 최종 기준 | 서비스 간 HTTP의 최종 기준은 ClusterIP와 NetworkPolicy다. EKS 차단 테스트 전까지 토큰을 함께 검사하고, 확인 후 코드에서 제거한다 |
 
@@ -46,7 +46,7 @@ refresh는 auth만 읽는다. 다른 서비스는 refresh를 받지도 검사하
 |---|---|---|---|---|---|
 | `iss` | 발급자 | string | `"ureka-auth"` | `"ureka-auth"` | 다르면 401 `AUTH_UNAUTHORIZED` |
 | `sub` | 누구에 대한 토큰인가 | UUID string | `user_id` (`auth.accounts.user_id`) | `actor_id` | content가 회원 `user_id`로 쓴다 |
-| `actor_id` | 회원·비회원 공통 소유자 ID | UUID string | `actor_id` (`auth.actors.actor_id`) | `actor_id` (`sub`와 같은 값) | chat이 쓴다. 없으면 [아래](#actor_id가-없는-토큰) |
+| `actor_id` | 회원·비회원 공통 소유자 ID | UUID string | `actor_id` (`auth.actors.actor_id`) | `actor_id` (`sub`와 같은 값) | chat이 쓴다 |
 | `typ` | 토큰 종류 | string | `"access"` | `"guest"` | 둘 다 아니면 401. 회원 전용 기능은 `"access"`만 |
 | `fid` | 로그인 계열 ID. 로그인 한 번에 하나, 재발급해도 유지 | UUID string | 있음 | 없음 | auth만 Redis `auth:family:{fid}`로 계열을 확인한다([4절](#4-받는-쪽-검증-순서) 6번). 다른 서비스는 확인하지 않는다 |
 | `iat` | 발급 시각 | number (초) | 발급 시각 | 발급 시각 | 참고용 |
@@ -124,6 +124,8 @@ refresh는 auth만 읽는다. 다른 서비스는 refresh를 받지도 검사하
 5. **회원 전용 기능**: `typ == "access"` → 유효한 guest 토큰이면 403 `AUTH_FORBIDDEN`
 6. **회원 계열 확인 (auth만)**: `typ == "access"`이면 auth Redis에 `auth:family:{fid}` 키가 있는가 → 없으면 401 `AUTH_UNAUTHORIZED`. Redis를 확인할 수 없으면 503 `COMMON_SERVICE_UNAVAILABLE`
 
+`iss`·`sub`·`actor_id`·`typ`·`iat`·`exp` 중 하나라도 없거나 타입이 [3절](#3-클레임)과 다르면 401 `AUTH_UNAUTHORIZED`다.
+
 5에서 401이 아니라 403인 이유: guest 토큰은 위조가 아니라 유효한 토큰이다. 누구인지는 확인됐고 권한만 없다. 401을 받으면 클라이언트가 guest 토큰을 무효로 보고 버린 뒤 새로 받는데(새 actor), 그러면 그 비회원의 데이터가 끊긴다.
 
 ### 로그아웃 후 access 토큰
@@ -135,16 +137,9 @@ auth 외 서비스는 6을 하지 않는다. auth의 Redis는 auth 전용 저장
 - 정상 사용자는 로그아웃 즉시 쓸 수 없다. 클라이언트가 access 토큰을 버리고, refresh는 auth가 즉시 무효화한다.
 - **로그아웃 전에 복사된 access 토큰은 만료(최대 15분)까지 auth 외 서비스를 통과할 수 있다.** 이 위험을 받아들인다.
 - auth는 6을 계속 하므로 계정 정보 조회·수정·탈퇴는 로그아웃 즉시 막힌다.
-- 탈퇴 후 복사된 토큰으로 생긴 데이터를 지우기 위해, 탈퇴 정리(INT-USER-001)는 access 수명이 지난 뒤 한 번 더 보낸다.
+- 탈퇴 정리(INT-USER-001)는 한 번만 보낸다([8절](#8-탈퇴-정리-int-user-001)). **탈퇴 전에 복사된 access 토큰으로 정리 이후 만료 전(최대 15분)에 쓴 데이터는 auth 외 서비스에 남을 수 있다.** 이 위험도 받아들인다.
 
 노출을 줄여야 하면 [11절](#11-미결정)의 보완 경로를 따른다.
-
-### `actor_id`가 없는 토큰
-
-`actor_id`는 v1.0에 새로 더한 클레임이다. 배포 직후 한동안 이 클레임이 없는 토큰이 들어온다.
-
-- **비회원**: `sub`가 곧 actor_id다. `actor_id`가 없으면 `sub`를 쓴다.
-- **회원**: `sub`(user_id)로 actor_id를 알 수 없다. actor_id가 필요한 서비스는 401 `AUTH_UNAUTHORIZED`로 거부한다. 클라이언트는 refresh로 새 토큰을 받으며, 새 토큰에는 `actor_id`가 있다. actor_id가 필요 없는 서비스(content 등)는 거부하지 않는다.
 
 ### Python 예시 (PyJWT)
 
@@ -155,13 +150,11 @@ claims = jwt.decode(
     token, PUBLIC_KEY_PEM,
     algorithms=["RS256"],            # 1. RS256만
     issuer="ureka-auth",             # 2. iss
-    options={"require": ["iss", "sub", "exp", "iat"]},  # 3. exp 포함
+    options={"require": ["iss", "sub", "actor_id", "typ", "exp", "iat"]},  # 3. exp 포함
 )
-if claims.get("typ") not in ("access", "guest"):        # 4. 종류
+if claims["typ"] not in ("access", "guest"):            # 4. 종류
     raise Unauthorized()
-actor_id = claims.get("actor_id") or (claims["sub"] if claims["typ"] == "guest" else None)
-if actor_id is None:
-    raise Unauthorized()   # actor_id 없는 회원 토큰
+actor_id = claims["actor_id"]
 ```
 
 ## 5. 실패 응답
@@ -170,7 +163,7 @@ if actor_id is None:
 
 | 상황 | HTTP | `error.code` |
 |---|---|---|
-| 토큰 없음, 형식·서명·발급자·종류 오류 | 401 | `AUTH_UNAUTHORIZED` |
+| 토큰 없음, 형식·서명·발급자·종류 오류, 필수 클레임 누락 | 401 | `AUTH_UNAUTHORIZED` |
 | 만료 | 401 | `AUTH_TOKEN_EXPIRED` |
 | 유효한 guest 토큰으로 회원 전용 기능 접근 | 403 | `AUTH_FORBIDDEN` |
 | (auth만) 로그인 계열 무효 | 401 | `AUTH_UNAUTHORIZED` |
@@ -195,7 +188,6 @@ if actor_id is None:
 |---|---|---|
 | 회원가입 | `kind='MEMBER'` actor 생성 | API-AUTH-006 |
 | 비회원 토큰 발급 | `kind='GUEST'` actor 생성. 발급한 토큰 원문의 SHA-256을 `guest_token_hash`에, 만료를 `expires_at`에 저장 | API-AUTH-001 |
-| 로그인·토큰 재발급 | 회원 actor가 없으면 생성 (v1.1 이전 계정 대비) | API-AUTH-007, API-AUTH-002 |
 
 - 회원 actor는 계정당 하나이며 만료가 없다. 로그인할 때마다 같은 `actor_id`가 나온다.
 - 비회원이 이미 받은 guest 토큰을 다시 보내면 새 actor를 만들지 않고 같은 토큰을 돌려준다.
@@ -224,8 +216,11 @@ X-Internal-Token: {토큰}
 | `actorId` | 항상 `actor_id`. 회원도 보낸다 |
 
 - user_id로 묶는 데이터(content 최근 검색어 등)는 `subjectId`를, actor_id로 묶는 데이터(chat 대화 등)는 `actorId`를 쓴다.
-- 같은 `cleanupRequestId`로 다시 보내도 한 번만 처리한다. 받는 쪽은 `*.subject_cleanup_receipts`에 기록한다.
-- 성공은 204. 재시도는 auth가 한다.
+- `cleanupRequestId`는 auth 탈퇴 원장의 `auth.withdrawal_requests.request_id`다. 탈퇴 한 건에 하나이고, 세 서비스에 같은 값을 보낸다.
+- auth는 탈퇴 한 건당 정리를 한 번만 요청한다. 실패하면 **같은 `cleanupRequestId`로** 재시도한다.
+- 받는 쪽은 `*.subject_cleanup_receipts`에 주체당 한 행(`subject_kind`, `subject_id`)을 기록한다. 같은 `cleanupRequestId`가 다시 오면 삭제를 반복하지 않고 204를 돌려준다.
+- 204는 로컬 삭제를 커밋한 뒤(기록의 `status = COMPLETED`)에만 돌려준다. auth는 대상 서비스의 204를 모두 받은 뒤 계정을 지운다.
+- 정리가 끝난 뒤 복사된 access 토큰으로 들어오는 쓰기를 막는 것은 이 계약이 요구하지 않는다([4절](#로그아웃-후-access-토큰)). ERD의 정리 기록(`subject_cleanup_receipts`)으로 자기 서비스의 쓰기를 막을지는 각 서비스가 정한다.
 
 ## 9. 토큰 없이 열리는 auth 경로
 
@@ -257,7 +252,11 @@ GET  /api/auth/v1/account-availability
 - **로그아웃 후 access 즉시 차단의 보완 경로.** 지금은 하지 않는다([4절](#로그아웃-후-access-토큰)). 필요해지면 (1) access 수명을 줄이거나 (2) auth 확인 API(introspection)를 둔다. (2)를 택하면 요청·응답, 토큰 무효와 확인 서비스 장애의 구분, 적용 서비스 범위를 이 문서에 정하고, 장애 시에는 통과시키지 않고 503 `COMMON_SERVICE_UNAVAILABLE`로 처리한다. (2)는 요청마다 auth를 호출하므로 auth 장애가 받는 서비스 장애로 번진다는 점을 함께 검토한다.
 - **JWKS 엔드포인트 도입 시점.**
 - **비회원 토큰 발급 제한.** `/guest-tokens`는 토큰 없이 열려 있고 호출마다 `auth.actors`에 행이 생긴다. 반복 호출로 행이 쌓이지 않도록 IP 기준 발급 제한(429 `RATE_LIMITED`)을 후속으로 둔다. Ingress·WAF 쪽 제한은 CN이 검토한다.
-- **비회원 만료 정리.** 만료된 GUEST actor의 데이터 정리(INT-USER-001, `subjectKind: GUEST`)를 언제·누가 보낼지. 원래 명세는 "비회원은 actor_id를 보낸다"고만 정했다.
+- **비회원 만료 정리.** 만료된 GUEST actor의 데이터 정리(INT-USER-001, `subjectKind: GUEST`)를 언제·누가 보낼지. 원래 명세는 "비회원은 actor_id를 보낸다"고만 정했다. auth 탈퇴 원장(`auth.withdrawal_requests`)은 `user_id` 기준이라 비회원 정리의 `cleanupRequestId`와 재시도 상태를 둘 곳도 함께 정해야 한다.
+- **비회원 데이터의 회원 이관.** 비회원이 로그인하거나 가입했을 때 비회원 actor의 데이터를 회원 actor로 옮길지는 구현 미정이다. ERD v1.1(`auth.actors`)은 "병합하지 않는다"고 적었으므로, 옮기기로 정하면 ERD도 함께 고친다.
+- **Alertmanager의 내부 호출 인증.** API-OPS-005(`POST /internal/v1/alerts`)는 명세서에 `X-Internal-Token` 헤더가 없다. `/internal/**`은 모두 토큰을 검사한다는 [1절](#내부-호출-인증-x-internal-token-참고) 규칙을 따를지, 예외로 둘지.
+- **JWKS 도입 전 서명 키 교체.** 지금은 키를 바꾸면 발급된 토큰이 모두 거부된다. guest 토큰(7일)은 새 actor를 받게 되어 비회원 데이터가 끊긴다. 키 유출 시 절차를 정한다.
+- **만료 검사의 시계 오차 허용.** 서비스 간 시계 차이를 몇 초까지 허용할지. 정하기 전에는 허용하지 않는다(0초).
 
 ## 12. 현재 구현과의 차이
 
@@ -269,7 +268,6 @@ auth 반영 작업(이 문서 병합 후)으로 맞춘다.
 | 가입 시 actor | 만들지 않음 | MEMBER actor 생성 |
 | 비회원 발급 시 actor | 만들지 않음 (토큰 안의 UUID만) | GUEST actor 생성, 토큰 해시 저장 |
 | 탈퇴 정리 호출 | `DELETE /internal/v1/actors/{actorId}` | `PUT /internal/v1/subject-cleanups/{cleanupRequestId}` |
-| 탈퇴 정리 재전송 | 없음 | access 수명이 지난 뒤 한 번 더 |
 | 비회원이 회원 전용 기능 (auth·content) | 401 `AUTH_UNAUTHORIZED` | 403 `AUTH_FORBIDDEN` |
 | content의 로그인 계열 확인 | auth Redis를 직접 읽음 (ureka-common `TokenRevocationChecker`) | 하지 않음. content의 auth Redis 연결 제거 |
 
