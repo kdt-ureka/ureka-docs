@@ -16,6 +16,8 @@
 
 refresh는 auth만 읽는다. 다른 서비스는 refresh를 받지도 검사하지도 않는다.
 
+**관리자 전용 토큰은 없다.** 관리자는 `ADMIN` 역할이 있는 회원이며 같은 access 토큰을 쓴다. 역할은 `roles` 클레임으로 싣는다([3절](#3-클레임), [관리자 권한](#관리자-권한)).
+
 사용자 JWT를 받는 서비스는 auth, chat, content, ops다. **recommend는 사용자 JWT를 받지 않는다.** chat이 부르는 내부 서비스이며 기존 내부 인증(`X-Internal-Token`)을 쓴다. 내부 토큰을 없앨지는 NetworkPolicy 검증 조건을 따른다.
 
 ### 내부 호출 인증 (`X-Internal-Token`, 참고)
@@ -49,15 +51,16 @@ refresh는 auth만 읽는다. 다른 서비스는 refresh를 받지도 검사하
 | `actor_id` | 회원·비회원 공통 소유자 ID | UUID string | `actor_id` (`auth.actors.actor_id`) | `actor_id` (`sub`와 같은 값) | chat이 쓴다 |
 | `typ` | 토큰 종류 | string | `"access"` | `"guest"` | 둘 다 아니면 401. 회원 전용 기능은 `"access"`만 |
 | `fid` | 로그인 계열 ID. 로그인 한 번에 하나, 재발급해도 유지 | UUID string | 있음 | 없음 | auth만 Redis `auth:family:{fid}`로 계열을 확인한다([4절](#4-받는-쪽-검증-순서) 6번). 다른 서비스는 확인하지 않는다 |
+| `roles` | 회원의 역할 목록 | string 배열 | `auth.user_roles`의 값. `"USER"`, `"ADMIN"` | 없음 | 관리자 API를 받는 서비스(ops)가 `"ADMIN"` 포함 여부를 본다([관리자 권한](#관리자-권한)). 다른 서비스는 보지 않는다 |
 | `iat` | 발급 시각 | number (초) | 발급 시각 | 발급 시각 | 참고용 |
 | `exp` | 만료 시각 | number (초) | `iat` + 15분 | `iat` + 7일 | 지났으면 401 `AUTH_TOKEN_EXPIRED` |
 
-모든 클레임은 auth가 발급할 때 채운다. 받는 쪽은 읽기만 한다. 필수 여부: `fid`는 회원만, 나머지는 회원·비회원 모두 필수.
+모든 클레임은 auth가 발급할 때 채운다. 받는 쪽은 읽기만 한다. 필수 여부: `fid`·`roles`는 회원만, 나머지는 회원·비회원 모두 필수.
 
 **`aud`(audience)는 발급하지 않고, 받는 쪽도 요구하지 않는다.** 모든 서비스가 같은 발급자(`ureka-auth`)의 공통 access 토큰을 받는 구조라서 토큰을 서비스별로 나누지 않는다. 받는 쪽은 서명·발급자·만료·종류와 기능별 권한만 검사한다.
 
 - `iss`, `sub`, `iat`, `exp`는 JWT 표준(RFC 7519) 클레임이다.
-- `actor_id`, `typ`, `fid`는 이 프로젝트가 정한 클레임이다. 페이로드의 `typ`는 JWT 헤더의 `typ`와 다른 값이다.
+- `actor_id`, `typ`, `fid`, `roles`는 이 프로젝트가 정한 클레임이다. 페이로드의 `typ`는 JWT 헤더의 `typ`와 다른 값이다.
 - **회원의 `actor_id`와 `user_id`는 다른 값이다.** ERD v1.1이 `auth.actors`에 `UNIQUE(user_id)`를 두어 계정 ID와 주체 ID를 분리했다.
 
 **회원 예시**
@@ -69,10 +72,13 @@ refresh는 auth만 읽는다. 다른 서비스는 refresh를 받지도 검사하
   "actor_id": "c7b1e290-0000-7000-8000-000000000002",
   "typ": "access",
   "fid": "a3c2b1d0-0000-7000-8000-000000000003",
+  "roles": ["USER"],
   "iat": 1762650000,
   "exp": 1762650900
 }
 ```
+
+관리자인 회원은 `"roles": ["USER", "ADMIN"]`처럼 `"ADMIN"`이 함께 들어간다. 나머지 클레임은 같다.
 
 **비회원 예시**
 
@@ -112,6 +118,7 @@ refresh는 auth만 읽는다. 다른 서비스는 refresh를 받지도 검사하
 |---|---|---|
 | content | `sub` (회원만) | `catalog.recent_searches.user_id` |
 | chat | `actor_id` | `chat.conversations.actor_id`, `chat.daily_message_usage.actor_id`, `chat.idempotency_keys.actor_id` 등 |
+| ops | `roles`, `sub` | `roles`로 관리자 여부를 확인하고, `sub`(user_id)를 `ops.idempotency_keys.admin_user_id`, `ops.incident_timeline.author_user_id`에 쓴다 |
 
 ## 4. 받는 쪽 검증 순서
 
@@ -121,12 +128,25 @@ refresh는 auth만 읽는다. 다른 서비스는 refresh를 받지도 검사하
 2. **발급자**: `iss == "ureka-auth"` → 아니면 401 `AUTH_UNAUTHORIZED`
 3. **만료**: 현재 시각 < `exp` → 아니면 401 `AUTH_TOKEN_EXPIRED`
 4. **종류**: `typ`가 `"access"` 또는 `"guest"` → 아니면 401 `AUTH_UNAUTHORIZED`
-5. **회원 전용 기능**: `typ == "access"` → 유효한 guest 토큰이면 403 `AUTH_FORBIDDEN`
+5. **기능별 권한**
+   - 회원 전용 기능: `typ == "access"` → 유효한 guest 토큰이면 403 `AUTH_FORBIDDEN`
+   - 관리자 전용 기능: `typ == "access"`이고 `roles`에 `"ADMIN"`이 있는가 → 아니면 403 `AUTH_FORBIDDEN`([관리자 권한](#관리자-권한))
 6. **회원 계열 확인 (auth만)**: `typ == "access"`이면 auth Redis에 `auth:family:{fid}` 키가 있는가 → 없으면 401 `AUTH_UNAUTHORIZED`. Redis를 확인할 수 없으면 503 `COMMON_SERVICE_UNAVAILABLE`
 
 `iss`·`sub`·`actor_id`·`typ`·`iat`·`exp` 중 하나라도 없거나 타입이 [3절](#3-클레임)과 다르면 401 `AUTH_UNAUTHORIZED`다.
 
 5에서 401이 아니라 403인 이유: guest 토큰은 위조가 아니라 유효한 토큰이다. 누구인지는 확인됐고 권한만 없다. 401을 받으면 클라이언트가 guest 토큰을 무효로 보고 버린 뒤 새로 받는데(새 actor), 그러면 그 비회원의 데이터가 끊긴다.
+
+### 관리자 권한
+
+관리자 API(`/api/admin/v1/...`, [API 명세서](ureka_API명세서_v1.0.md)에서 인증이 "관리자"인 것)는 ops가 받는다.
+
+- auth는 access 토큰을 발급·재발급할 때마다 `auth.user_roles`를 읽어 `roles`를 채운다. 역할이 없으면 빈 배열 `[]`이다.
+- 받는 쪽은 `roles` 배열에 `"ADMIN"`이 있는지만 본다. `roles`가 없거나 배열이 아니면 빈 배열로 보고, 권한이 없는 쪽으로 처리한다.
+- 유효한 토큰인데 `"ADMIN"`이 없으면(일반 회원, guest) 401이 아니라 403 `AUTH_FORBIDDEN`이다. 누구인지는 확인됐고 권한만 없다.
+- 받는 쪽은 auth DB를 조회하지 않는다. 토큰의 `roles`만 믿는다.
+- **역할을 주거나 빼도 이미 발급된 access 토큰은 바뀌지 않는다.** 변경은 다음 재발급부터 반영되므로 최대 15분 늦다. 회수된 관리자의 토큰이 만료까지 관리자 API를 통과할 수 있다는 위험을 받아들인다([로그아웃 후 access 토큰](#로그아웃-후-access-토큰)과 같은 성격).
+- 관리자 계정을 어떻게 발급하는지와 `/api/admin`의 IP 제한은 이 문서 범위가 아니다([미결정사항](../requirements/ureka_미결정사항_v1.0.md)).
 
 ### 로그아웃 후 access 토큰
 
@@ -166,6 +186,7 @@ actor_id = claims["actor_id"]
 | 토큰 없음, 형식·서명·발급자·종류 오류, 필수 클레임 누락 | 401 | `AUTH_UNAUTHORIZED` |
 | 만료 | 401 | `AUTH_TOKEN_EXPIRED` |
 | 유효한 guest 토큰으로 회원 전용 기능 접근 | 403 | `AUTH_FORBIDDEN` |
+| 유효한 토큰이지만 `roles`에 `"ADMIN"` 없이 관리자 전용 기능 접근 | 403 | `AUTH_FORBIDDEN` |
 | (auth만) 로그인 계열 무효 | 401 | `AUTH_UNAUTHORIZED` |
 | (auth만) 로그인 계열 확인 불가 (Redis 장애) | 503 | `COMMON_SERVICE_UNAVAILABLE` |
 
@@ -265,6 +286,7 @@ auth 반영 작업(이 문서 병합 후)으로 맞춘다.
 | 항목 | 현재 | 이 계약 |
 |---|---|---|
 | `actor_id` 클레임 | 없음 | 회원·비회원 모두 |
+| `roles` 클레임 | 없음 | 회원 토큰에 `auth.user_roles` 값을 싣는다 |
 | 가입 시 actor | 만들지 않음 | MEMBER actor 생성 |
 | 비회원 발급 시 actor | 만들지 않음 (토큰 안의 UUID만) | GUEST actor 생성, 토큰 해시 저장 |
 | 탈퇴 정리 호출 | `DELETE /internal/v1/actors/{actorId}` | `PUT /internal/v1/subject-cleanups/{cleanupRequestId}` |

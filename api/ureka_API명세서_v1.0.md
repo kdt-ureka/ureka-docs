@@ -40,7 +40,7 @@
 | 인증 | 없음 | 토큰을 보지 않는다. | 로그인 |  |  |
 | 인증 | 회원 | 회원 토큰이 필수다. | 프로필 수정 |  |  |
 | 인증 | 선택 | 회원 또는 비회원 토큰이 필요하다. | 채팅 |  |  |
-| 인증 | 관리자 | 토큰 role이 ADMIN이어야 한다. | 상황판 |  |  |
+| 인증 | 관리자 | 회원 토큰의 roles에 ADMIN이 있어야 한다. ([JWT_actor_계약_v1.0.md](JWT_actor_계약_v1.0.md) 4절) | 상황판 |  |  |
 | 인증 | 내부망 | 서비스 간 HTTP의 최종 기준은 ClusterIP와 NetworkPolicy다. EKS 차단 테스트 전까지 코드는 X-Internal-Token을 함께 검사한다. 추천 검색은 전용 DB 역할로 rag.search_contents_v1을 호출한다. | /internal |  |  |
 | 토큰 | 액세스 토큰 | 수명 15분. Authorization 헤더로 보낸다. | Bearer {token} |  |  |
 | 토큰 | 리프레시 토큰 | 유휴 7일, 절대 30일. HttpOnly, SameSite=Lax 쿠키다. |  |  |  |
