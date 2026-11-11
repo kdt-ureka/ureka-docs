@@ -218,7 +218,7 @@ docker compose down -v                        # 초기화 (DB 삭제)
 - `docker/.env`, `docker/keys/`는 `setup.sh`가 만드는 비밀값입니다. 커밋하지 않습니다.
 - 로컬은 DB 1개·앱 계정 1개를 함께 씁니다. 서비스 간 데이터 접근 차단이나 계정별 권한 분리는 여기서 검증되지 않습니다.
 - 순수 로컬(`./run.sh start`, 맥의 PostgreSQL·Redis·Mailpit 사용)도 있습니다. 서비스 포트가 같으므로 도커와 동시에 띄우지 않습니다.
-- compose는 auth·chat·content·ops·recommend·frontend를 함께 띄웁니다. `flow`는 채팅 업무 API가 생기기 전까지 채팅·탈퇴 전파 단계를 건너뜁니다(건너뛴 이유를 실행 끝에 보여 줌).
+- compose는 auth·chat·content·ops·recommend·frontend를 함께 띄웁니다. `flow`는 채팅 대화 단계와 탈퇴 전파 단계를 아직 건너뜁니다(건너뛴 이유를 실행 끝에 보여 줌). 처음 띄우는 방법은 이 폴더의 "로컬 도커 실행" 문서에 단계별로 있습니다.
 - 아직 main에 없는 브랜치를 확인하려면 그 브랜치를 다른 폴더에 clone하고 `AUTH_DIR`·`CHAT_DIR` 등 `*_DIR` 변수로 가리킵니다.
 - 호스트 포트가 겹치면 `docker/.env`에 `AUTH_PORT=18081`처럼 `*_PORT`로 바꿉니다.
 - **적재 작업(ureka-ingest)**: 항상 켜 두는 서비스가 아니라 `docker compose --profile ingest run --rm ingest`로 한 번 실행합니다(지금은 `check-config`만). 원본 데이터는 저장소 밖 폴더(기본 `kdt-ureka/ureka-ingest-data`, `.env`의 `INGEST_DATA_DIR`)를 읽기 전용으로 붙이고, 앱 계정과 다른 적재 전용 계정을 씁니다.
