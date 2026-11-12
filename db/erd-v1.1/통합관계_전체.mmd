@@ -87,6 +87,7 @@ chat__participants -->|"FK"| chat__user_content_states
 chat__participants -->|"FK"| chat__user_ott_providers
 chat__participants -->|"FK"| chat__watch_click_summaries
 catalog__preference_options -->|"FK"| catalog__preference_options
+catalog__preference_options -->|"CONTENT_TYPE (kind, code) FK"| catalog__contents
 ops__incidents -->|"FK"| ops__alerts
 ops__incidents -->|"FK"| ops__incident_features
 ops__incidents -->|"FK"| ops__incident_timeline

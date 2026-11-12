@@ -25,7 +25,7 @@
 | 항목 | 현재 기준 | 확인할 내용 | 영향 |
 | :---- | :---- | :---- | :---- |
 | 수집 OTT ID | 넷플릭스, 티빙, 왓챠, 웨이브, 디즈니+ 5개 수집 | 실제 TMDB provider ID와 UUID 매핑 | ott\_providers seed, API-CONTENT-001, API-CHAT-003 |
-| 콘텐츠 유형 대응 | 화면 유형은 영화·드라마, 애니메이션, 예능, 시사·교양, 공연 | contentTypeId와 media\_type, 장르 조건의 대응 | API-CONTENT-001\~003, API-CONTENT-009, INT-CONTENT-001 |
+| 콘텐츠 유형 검색 조건 | 화면 유형은 영화·드라마, 애니메이션, 예능, 시사·교양, 공연. 작품 적재 분류와 API ID 변환은 확정 | contentTypeId를 검색 함수의 media_type·필수 장르·선택 장르 조건으로 변환하는 규칙 | API-CONTENT-001\~003, API-CONTENT-009, INT-CONTENT-001 |
 | 내부 토큰 제거 | 최종 기준은 토큰 없음 | EKS의 NetworkPolicy 차단 테스트 후 코드에서 제거 | internal 탭 전체 |
 | CSV 데이터 정리 | URL은 있으나 제공 상태가 false인 영화 67행, TV 138행은 격리 | 격리 행 처리, 인물 프로필 충돌, ID 없는 TV 제작자 처리 | 백필, 작품 상세 |
 | 실행 환경 정합성 | 기술선정의 버전·데이터 접근 기준은 확정 | 각 서비스의 실제 설정·배포 버전과 맞는지 검증하고 차이를 기록 | [기술선정문서](../architecture/기술선정문서_v1.0.md) |
@@ -43,6 +43,7 @@
 | 항목 | 확정 내용 | 근거·남은 작업 |
 | --- | --- | --- |
 | 작품 범위 | 영화와 TV 시리즈를 함께 적재, 시즌·회차 추천 제외 | 요구사항 REC-005·API 미결정 표의 확정 항목. 콘텐츠 유형 매핑·백필은 별도 검증 |
+| 작품 콘텐츠 유형 적재 | `media_type`은 movie/tv 구조 유형, `content_type`은 화면 작품 분류로 독립 관리. staging `primary_category`는 매핑 v1(`MOVIE_DRAMA→MOVIE`, `ANIMATION→ANIMATION`, `VARIETY→VARIETY`, `CURRENT_AFFAIRS_EDUCATION→FACTUAL`, `STAGE→STAGE`)로 적재하고 미지원 값은 quarantine | 이슈 #42. `contentTypeId`는 `preference_options(kind='CONTENT_TYPE', code=content_type).option_id` UUID. 검색 predicate 변환은 구현 전 확인 항목으로 유지 |
 | 백엔드 버전 | Kotlin 1.9.25·Java 21·Spring Boot 3.5.16·Gradle 8.14.5 | 기술선정의 2026-11-06 수정 반영. 이전 Spring Boot 4.1.2 수정 요청은 종료 |
 | content 데이터 접근 | JPA + QueryDSL, 복잡한 SQL은 네이티브 | PR #10 결정 반영. 실제 구현·DB 연동 검증은 별도 |
 | 선택 장르 최소 개수 | 커스텀 생성·취향 수정과 시스템 장르 추천 모두 3개 이상 | 2026-11-06 후속 결정. API·Validation에 반영하며 서비스 구현·회귀 검증은 후속 작업 |

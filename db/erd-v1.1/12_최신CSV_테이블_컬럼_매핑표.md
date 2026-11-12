@@ -1,11 +1,15 @@
 # 최신 staging CSV → v0.0.21 테이블 매핑
 
-## 01 공통 staging 57컬럼
+## 01 공통 staging 61컬럼
+
+기존 v0.0.21 공통 57컬럼에 작품 분류 결과 4컬럼(`primary_category`, `category_source`, `category_confidence`, `category_rule_version`)이 추가된 분류 완료 staging 기준이다.
 
 | CSV 컬럼군 | 대상 | 방식 |
 |---|---|---|
 | content_id | `catalog.contents.content_id` | 내부 UUID |
 | content_key/source/external_id/media_type | `catalog.content_external_ids`, `contents.media_type` | 원천 식별자 정규화 |
+| primary_category | `catalog.contents.content_type` | 아래 버전 있는 매핑으로 서비스 표준 분류 코드 저장; 원본 값 미변경 |
+| category_source/category_confidence/category_rule_version | ingest 실행·검증 메타데이터 | catalog 미저장; 매핑 버전과 분류 근거 추적 |
 | title/original_title/overview/tagline/content_group | `catalog.contents` | 직접 |
 | initial_release_date/original_language/status | `catalog.contents` | 직접 |
 | vote_average/vote_count/popularity | `catalog.contents` | 직접 |
@@ -25,6 +29,22 @@
 | video_official/video_language/video_published_at/video_url | `catalog.contents` 동명 컬럼 | 대표 영상 직접 매핑 |
 
 `embedding_text` 컬럼은 최신 CSV에 없으며 DB에도 저장하지 않는다.
+
+### `primary_category` → `content_type` 매핑 v1
+
+`media_type`은 원천 작품 구조 유형(`movie`/`tv`)이고 `content_type`은 서비스 화면 작품 분류이므로 서로 대체하거나 한쪽에서 다른 쪽을 추론하지 않는다.
+
+| CSV `primary_category` | DB `catalog.contents.content_type` |
+|---|---|
+| `MOVIE_DRAMA` | `MOVIE` |
+| `ANIMATION` | `ANIMATION` |
+| `VARIETY` | `VARIETY` |
+| `CURRENT_AFFAIRS_EDUCATION` | `FACTUAL` |
+| `STAGE` | `STAGE` |
+
+- ingest는 CSV의 `primary_category` 원본을 덮어쓰지 않고 DB 적재 경계에서만 위 표를 적용한다.
+- 빈 값이나 표에 없는 값은 `media_type`, 장르, 표시명으로 보정하지 않고 해당 행을 quarantine한다.
+- 매핑을 바꾸면 새 버전을 추가하고 기존 적재 작품을 재분류할지 별도로 결정한다.
 
 ## 02 영화 상세 staging 14컬럼
 
