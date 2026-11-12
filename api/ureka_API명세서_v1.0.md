@@ -99,8 +99,13 @@
 | API-AUTH-012 | v1 | 프로필 조회 | GET | /api/auth/v1/users/me | 회원 |  |  | Authorization: Bearer {토큰} |  | 200.0 | 조회 성공 |  | { "data": { "user": { "userId": "string", "username": "string", "nickname": "string", "email": "string" } }, "meta": { "requestId": "string" } } | MYPAGE-001 | SCR-MYPAGE-001 | 초안 |  | auth.accounts |
 | API-AUTH-013 | v1 | 프로필 수정 | PATCH | /api/auth/v1/users/me | 회원 |  |  | Authorization: Bearer {토큰}<br>Content-Type: application/json | { "nickname": "string" } | 200.0 | 수정 성공 |  | { "data": { "user": { "userId": "string", "username": "string", "nickname": "string", "email": "string" } }, "meta": { "requestId": "string" } } | MYPAGE-001 | SCR-MYPAGE-001 | 초안 |  | auth.accounts |
 | API-AUTH-013 | v1 |  |  |  |  |  |  |  |  | 409.0 | 닉네임 중복 |  | { "error": { "code": "USER_NICKNAME_DUPLICATED", "message": "이미 사용 중인 닉네임입니다", "details": [] }, "meta": { "requestId": "string" } } |  |  |  |  |  |
-| API-AUTH-014 | v1 | 아이디 찾기 | 미정 | 구현 시 확정 | 없음 |  |  |  |  |  |  |  |  | AUTH-005 | SCR-AUTH-001 | 예약 | 후속 구현 | 미구현 |
-| API-AUTH-015 | v1 | 비밀번호 재설정 | 미정 | 구현 시 확정 | 없음 |  |  |  |  |  |  |  |  | AUTH-005 | SCR-AUTH-001 | 예약 | 후속 구현 | 미구현 |
+| API-AUTH-014 | v1 | 아이디 찾기 | POST | /api/auth/v1/username-lookups | 없음 |  |  | Content-Type: application/json | { "email": "string", "emailVerificationToken": "string" } | 200.0 | 조회 성공 |  | { "data": { "username": "string" }, "meta": { "requestId": "string" } } | AUTH-005 | SCR-AUTH-001 | 초안 | 먼저 API-AUTH-004·005로 이메일 인증을 마친다. 증명 토큰을 소비하지 않아 같은 토큰으로 API-AUTH-015를 이어서 부를 수 있다 | auth.accounts, auth.email_verifications |
+| API-AUTH-014 | v1 |  |  |  |  |  |  |  |  | 400.0 | 이메일 인증 안 됨 |  | { "error": { "code": "AUTH_EMAIL_NOT_VERIFIED", "message": "이메일 인증을 확인해 주세요", "details": [] }, "meta": { "requestId": "string" } } |  |  |  |  |  |
+| API-AUTH-014 | v1 |  |  |  |  |  |  |  |  | 404.0 | 가입한 계정 없음 |  | { "error": { "code": "COMMON_NOT_FOUND", "message": "요청한 대상을 찾을 수 없습니다", "details": [] }, "meta": { "requestId": "string" } } |  |  |  |  |  |
+| API-AUTH-015 | v1 | 비밀번호 재설정 | POST | /api/auth/v1/password-resets | 없음 |  |  | Content-Type: application/json | { "email": "string", "emailVerificationToken": "string", "newPassword": "string" } | 204.0 | 재설정 성공 |  |  | AUTH-005 | SCR-AUTH-001 | 초안 | 먼저 API-AUTH-004·005로 이메일 인증을 마친다. 증명 토큰을 소비하고 그 계정의 로그인을 모두 끊는다. 새 비밀번호 규칙은 가입과 같다 | auth.accounts, auth.email_verifications |
+| API-AUTH-015 | v1 |  |  |  |  |  |  |  |  | 400.0 | 이메일 인증 안 됨 |  | { "error": { "code": "AUTH_EMAIL_NOT_VERIFIED", "message": "이메일 인증을 확인해 주세요", "details": [] }, "meta": { "requestId": "string" } } |  |  |  |  |  |
+| API-AUTH-015 | v1 |  |  |  |  |  |  |  |  | 404.0 | 가입한 계정 없음 |  | { "error": { "code": "COMMON_NOT_FOUND", "message": "요청한 대상을 찾을 수 없습니다", "details": [] }, "meta": { "requestId": "string" } } |  |  |  |  |  |
+| API-AUTH-015 | v1 |  |  |  |  |  |  |  |  | 503.0 | 재설정 실패 |  | { "error": { "code": "COMMON_SERVICE_UNAVAILABLE", "message": "잠시 후 다시 시도해 주세요", "details": [] }, "meta": { "requestId": "string" } } |  |  |  |  |  |
 
 ## chat
 
