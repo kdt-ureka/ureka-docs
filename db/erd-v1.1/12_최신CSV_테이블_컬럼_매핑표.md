@@ -40,10 +40,9 @@
 | `ANIMATION` | `ANIMATION` |
 | `VARIETY` | `VARIETY` |
 | `CURRENT_AFFAIRS_EDUCATION` | `FACTUAL` |
-| `STAGE` | `STAGE` |
 
 - ingest는 CSV의 `primary_category` 원본을 덮어쓰지 않고 DB 적재 경계에서만 위 표를 적용한다.
-- 빈 값이나 표에 없는 값은 `media_type`, 장르, 표시명으로 보정하지 않고 해당 행을 quarantine한다.
+- 지원 범위는 위 4개이며, `STAGE`를 포함한 표에 없는 값이나 빈 값은 `media_type`, 장르, 표시명으로 보정하지 않고 해당 행을 quarantine한다.
 - 매핑을 바꾸면 새 버전을 추가하고 기존 적재 작품을 재분류할지 별도로 결정한다.
 
 ## 02 영화 상세 staging 14컬럼

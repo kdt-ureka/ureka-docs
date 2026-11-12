@@ -1501,8 +1501,8 @@ CREATE INDEX catalog_contents_searchable_idx ON catalog.contents (content_id) WH
 **처리 규칙**
 
 - `media_type`은 원천 작품 구조 유형(`movie`/`tv`), `content_type`은 서비스 화면 작품 분류이며 서로 독립이다. 예를 들어 영화와 TV 모두 `content_type='ANIMATION'`일 수 있다.
-- 최신 공통 staging CSV의 `primary_category`는 원본을 바꾸지 않고 ingest 경계에서 `content_type`으로 매핑한다: `MOVIE_DRAMA→MOVIE`, `ANIMATION→ANIMATION`, `VARIETY→VARIETY`, `CURRENT_AFFAIRS_EDUCATION→FACTUAL`, `STAGE→STAGE`.
-- 빈 값이나 정의되지 않은 `primary_category`는 `media_type`·장르·표시명으로 추론하지 않고 quarantine한다. 매핑 변경은 버전을 올리고 기존 작품 재분류 여부를 별도 결정한다.
+- 최신 공통 staging CSV의 `primary_category`는 원본을 바꾸지 않고 ingest 경계에서 `content_type`으로 매핑한다: `MOVIE_DRAMA→MOVIE`, `ANIMATION→ANIMATION`, `VARIETY→VARIETY`, `CURRENT_AFFAIRS_EDUCATION→FACTUAL`.
+- 지원 범위는 위 4개다. 빈 값이나 `STAGE`를 포함한 정의되지 않은 `primary_category`는 `media_type`·장르·표시명으로 추론하지 않고 quarantine한다. 매핑 변경은 버전을 올리고 기존 작품 재분류 여부를 별도 결정한다.
 - API `contentTypeId`는 `contents.content_type` 코드 문자열이 아니라 `preference_options(kind='CONTENT_TYPE', code=contents.content_type).option_id` UUID다.
 
 **처리·삭제/시행 규칙**

@@ -3360,7 +3360,7 @@
       "rules": [
         "공통 UUID는 재사용하지 않는다. 원천ID는 content_external_ids에 분리하고 같은 번호의 movie/tv를 구별한다.",
         "media_type은 movie/tv 원천 구조 유형이고 content_type은 화면 작품 분류다. 두 값은 독립이며 최신 staging primary_category는 매핑 v1로 content_type에 적재한다.",
-        "primary_category 매핑 v1은 MOVIE_DRAMA→MOVIE, ANIMATION→ANIMATION, VARIETY→VARIETY, CURRENT_AFFAIRS_EDUCATION→FACTUAL, STAGE→STAGE다. 빈 값과 미지원 값은 추론하지 않고 quarantine한다.",
+        "primary_category 매핑 v1은 MOVIE_DRAMA→MOVIE, ANIMATION→ANIMATION, VARIETY→VARIETY, CURRENT_AFFAIRS_EDUCATION→FACTUAL의 4개다. 빈 값과 STAGE를 포함한 미지원 값은 추론하지 않고 quarantine한다.",
         "API contentTypeId는 content_type 코드가 아니라 preference_options(kind='CONTENT_TYPE', code=content_type).option_id UUID다.",
         "기존 v2.1 공통메타데이터를 보존했다. TV에서 원천일자/언어/상태 미상은NULL 허용하는 CN 상세기준이며 완성데이터가 있다고 가정하지 않는다.",
         "검색 가능 상태는 활성OTT 현재 제공·완료활성임베딩·정책을 전용갱신경로에서 검사. 행CHECK만으로 교차표조건을 보장하지 않는다.",

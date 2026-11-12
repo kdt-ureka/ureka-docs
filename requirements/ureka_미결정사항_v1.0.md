@@ -43,7 +43,7 @@
 | 항목 | 확정 내용 | 근거·남은 작업 |
 | --- | --- | --- |
 | 작품 범위 | 영화와 TV 시리즈를 함께 적재, 시즌·회차 추천 제외 | 요구사항 REC-005·API 미결정 표의 확정 항목. 콘텐츠 유형 매핑·백필은 별도 검증 |
-| 작품 콘텐츠 유형 적재 | `media_type`은 movie/tv 구조 유형, `content_type`은 화면 작품 분류로 독립 관리. staging `primary_category`는 매핑 v1(`MOVIE_DRAMA→MOVIE`, `ANIMATION→ANIMATION`, `VARIETY→VARIETY`, `CURRENT_AFFAIRS_EDUCATION→FACTUAL`, `STAGE→STAGE`)로 적재하고 미지원 값은 quarantine | 이슈 #42. `contentTypeId`는 `preference_options(kind='CONTENT_TYPE', code=content_type).option_id` UUID. 검색 predicate 변환은 구현 전 확인 항목으로 유지 |
+| 작품 콘텐츠 유형 적재 | `media_type`은 movie/tv 구조 유형, `content_type`은 화면 작품 분류로 독립 관리. staging `primary_category`는 매핑 v1(`MOVIE_DRAMA→MOVIE`, `ANIMATION→ANIMATION`, `VARIETY→VARIETY`, `CURRENT_AFFAIRS_EDUCATION→FACTUAL`)의 4개만 적재하고 `STAGE`를 포함한 미지원 값은 quarantine | 이슈 #42. `contentTypeId`는 `preference_options(kind='CONTENT_TYPE', code=content_type).option_id` UUID. 검색 predicate 변환은 구현 전 확인 항목으로 유지 |
 | 백엔드 버전 | Kotlin 1.9.25·Java 21·Spring Boot 3.5.16·Gradle 8.14.5 | 기술선정의 2026-11-06 수정 반영. 이전 Spring Boot 4.1.2 수정 요청은 종료 |
 | content 데이터 접근 | JPA + QueryDSL, 복잡한 SQL은 네이티브 | PR #10 결정 반영. 실제 구현·DB 연동 검증은 별도 |
 | 선택 장르 최소 개수 | 커스텀 생성·취향 수정과 시스템 장르 추천 모두 3개 이상 | 2026-11-06 후속 결정. API·Validation에 반영하며 서비스 구현·회귀 검증은 후속 작업 |
