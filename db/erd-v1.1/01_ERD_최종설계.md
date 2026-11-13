@@ -1427,6 +1427,8 @@ DB: `content_db` · 설계 기준선 전체 속성
 |---|---|---|---|---|
 | content_id | UUID | N | 명시 입력 | 작품 서비스 발급 공통 내부키 |
 | media_type | TEXT | N | 명시 입력 | movie / tv |
+| content_type | TEXT | N | 명시 입력 | 서비스 화면 작품 분류 코드; MOVIE / ANIMATION / VARIETY / FACTUAL / STAGE |
+| content_type_kind | TEXT | Y | 'CONTENT_TYPE' 생성 | preference_options 복합 FK 판별자; 상수 생성식으로 항상 값이 생기지만 migration에 명시적 NOT NULL은 없음 |
 | title | TEXT | N | 명시 입력 | 공통 표시 제목 |
 | original_title | TEXT | N | 명시 입력 | 영화 원제/TV 원어 제목 정규화 |
 | overview | TEXT | N | 명시 입력 | 줄거리; 미완성 작품은 정식 검색 활성화 금지 |
@@ -1465,6 +1467,7 @@ DB: `content_db` · 설계 기준선 전체 속성
 PRIMARY KEY (content_id)
 UNIQUE (content_id, media_type)
 CHECK (media_type IN ('movie','tv'))
+FOREIGN KEY (content_type_kind, content_type) REFERENCES catalog.preference_options(kind, code) ON DELETE RESTRICT
 CHECK (char_length(btrim(title)) > 0)
 CHECK (char_length(btrim(original_title)) > 0)
 CHECK (char_length(btrim(overview)) > 0)
@@ -1494,6 +1497,13 @@ CHECK (backdrop_path IS NULL OR char_length(btrim(backdrop_path)) > 0)
 CREATE INDEX catalog_contents_media_date_idx ON catalog.contents (media_type, initial_release_date) WHERE is_searchable;
 CREATE INDEX catalog_contents_searchable_idx ON catalog.contents (content_id) WHERE is_searchable;
 ```
+
+**처리 규칙**
+
+- `media_type`은 원천 작품 구조 유형(`movie`/`tv`), `content_type`은 서비스 화면 작품 분류이며 서로 독립이다. 예를 들어 영화와 TV 모두 `content_type='ANIMATION'`일 수 있다.
+- 최신 공통 staging CSV의 `primary_category`는 원본을 바꾸지 않고 ingest 경계에서 `content_type`으로 매핑한다: `MOVIE_DRAMA→MOVIE`, `ANIMATION→ANIMATION`, `VARIETY→VARIETY`, `CURRENT_AFFAIRS_EDUCATION→FACTUAL`.
+- 지원 범위는 위 4개다. 빈 값이나 `STAGE`를 포함한 정의되지 않은 `primary_category`는 `media_type`·장르·표시명으로 추론하지 않고 quarantine한다. 매핑 변경은 버전을 올리고 기존 작품 재분류 여부를 별도 결정한다.
+- API `contentTypeId`는 `contents.content_type` 코드 문자열이 아니라 `preference_options(kind='CONTENT_TYPE', code=contents.content_type).option_id` UUID다.
 
 **처리·삭제/시행 규칙**
 

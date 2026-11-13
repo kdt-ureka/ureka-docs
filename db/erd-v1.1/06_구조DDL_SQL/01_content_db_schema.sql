@@ -80,6 +80,8 @@ COMMENT ON COLUMN catalog.subject_cleanup_receipts.replay_safe_after IS '기존 
 CREATE TABLE catalog.contents (
     content_id UUID NOT NULL,
     media_type TEXT NOT NULL,
+    content_type TEXT NOT NULL,
+    content_type_kind TEXT GENERATED ALWAYS AS ('CONTENT_TYPE') STORED,
     title TEXT NOT NULL,
     original_title TEXT NOT NULL,
     overview TEXT NOT NULL,
@@ -111,6 +113,7 @@ CREATE TABLE catalog.contents (
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     PRIMARY KEY (content_id),
     UNIQUE (content_id, media_type),
+    FOREIGN KEY (content_type_kind, content_type) REFERENCES catalog.preference_options(kind, code) ON DELETE RESTRICT,
     CHECK (media_type IN ('movie','tv')),
     CHECK (char_length(btrim(title)) > 0),
     CHECK (char_length(btrim(original_title)) > 0),
@@ -136,6 +139,8 @@ CREATE TABLE catalog.contents (
 );
 COMMENT ON COLUMN catalog.contents.content_id IS '작품 서비스 발급 공통 내부키 / 사용자 수용';
 COMMENT ON COLUMN catalog.contents.media_type IS 'movie / tv / AI TV 통합';
+COMMENT ON COLUMN catalog.contents.content_type IS '서비스 화면 작품 분류 코드; MOVIE/ANIMATION/VARIETY/FACTUAL/STAGE / 이슈 #42';
+COMMENT ON COLUMN catalog.contents.content_type_kind IS 'preference_options 복합 FK 판별자 CONTENT_TYPE; 업무입력 아님 / 이슈 #42';
 COMMENT ON COLUMN catalog.contents.title IS '공통 표시 제목 / v2.1 계승';
 COMMENT ON COLUMN catalog.contents.original_title IS '영화 원제/TV 원어 제목 정규화 / v2.1 계승';
 COMMENT ON COLUMN catalog.contents.overview IS '줄거리; 미완성 작품은 정식 검색 활성화 금지 / v2.1 계승';
