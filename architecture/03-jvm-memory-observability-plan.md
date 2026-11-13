@@ -158,7 +158,8 @@ SLO 최종 성공률·p95, AI 사용량 중복 제거, 자동 알림→ops 수�
 - [auth #28 / PR #29](https://github.com/kdt-ureka/ureka-auth/pull/29): observability 프로필·내부 인증 관리 지표·회귀 테스트를 초안으로 준비.
 - [content #41 / PR #42](https://github.com/kdt-ureka/ureka-content/pull/42): 같은 방식으로 준비. 기존 JVM 메모리 한도와 업무 JWT 규칙은 변경하지 않음.
 - [local #17 / PR #18](https://github.com/kdt-ureka/ureka-local/pull/18): 선택 Compose overlay, 대시보드 8개 패널, 시크릿 준비, 실행 안내. Python 12개 통과·실제 mock 스택이 필요한 2개 skipped. JSON·YAML 점검 통과.
-- 관리 포트·경로 보호와 실제 힙/비힙 제공 여부는 서비스 CI 결과와 별도 설치 시험으로 확인한다. 초안 PR 생성은 서비스 담당 승인이나 설치 완료를 뜻하지 않는다.
+- [auth CI #44](https://github.com/kdt-ureka/ureka-auth/actions/runs/43356807034)·[content CI #71](https://github.com/kdt-ureka/ureka-content/actions/runs/43356842023)의 `test bootJar`가 통과했다. 실제 임의 포트에서 내부 인증·힙/비힙 지표·기본 프로필 미노출·기존 probe/업무 인증을 검증했다.
+- 세 구현 PR은 초안이다. 서비스 담당 승인은 아직 받지 않았으며, 초안 정책에 따라 Docker 이미지 빌드·Trivy 검사는 생략됐다. 테스트 통과는 Compose·kind 수집이나 설치 완료를 뜻하지 않는다.
 - 로컬 이미지는 공식 릴리스에서 확인한 Prometheus v3.16.0·Grafana 13.3.1 태그를 사용한다. 공유 배포 전 digest·이미지 취약점·Helm 버전을 별도로 확인한다.
 - Docker Compose config·promtool·실제 도구 실행·Grafana 화면은 아직 미검증이다. Docker/kind 메모리 확인과 설치는 준혁님과 함께 진행한다.
 
