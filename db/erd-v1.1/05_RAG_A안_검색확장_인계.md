@@ -1,6 +1,6 @@
 # RAG A안 검색 확장 인계 (구현 전 계약)
 
-2026-11-16 박준우(AI) 결정. [오케스트레이션](../../architecture/02-chat-AI-오케스트레이션.md)과 함께 읽는다. 현재 `rag.search_contents_v1`이 아래 기능을 구현했다는 뜻이 아니다. 소유/구현은 content 담당이며 이번 작업에서는 content 코드를 수정하지 않는다.
+2026-11-16 박준우(AI) 결정. [오케스트레이션](../../architecture/02-chat-AI-오케스트레이션.md)과 함께 읽는다. 현재 `rag.search_contents_v1`이 아래 기능을 구현했다는 뜻이 아니다. 소유/구현은 content 담당이지만 범위 수락·일정·함수명은 아직 미확정이며 이번 작업에서는 content 코드를 수정하지 않는다. 이 인계서는 확인 요청이며 일방적으로 content 업무를 확정하지 않는다. 미확정 상태에서도 docs 계약·chat 모의 연동 준비는 진행한다.
 
 ## 선행 작업
 
@@ -13,7 +13,7 @@
 
 ## 확장 adapter 경계
 
-recommend-rag-v1은 향후 `rag.search_contents_v2(vector,jsonb)` / `rag-search-v2`를 위한 어댑터를 격리한다. 기존 v1을 새 의미로 덮지 않는다. v2의 실제 DDL·권한·최종 JSON schema·normalization 모수는 content 담당 리뷰/구현을 거쳐 확정한다. 검증된 capabilities/후보 증거가 없는 backend는 real rag readiness를 완료로 표시하지 않는다. v1 호출이 성공했다는 이유로 v2 준비 완료가 아니다.
+recommend-rag-v1은 향후 확장함수(가칭 `rag.search_contents_v2(vector,jsonb)` / `rag-search-v2`)를 위한 어댑터를 격리한다. 기존 v1을 새 의미로 덮지 않는다. v2의 실제 DDL·권한·최종 JSON schema·normalization 모수는 content 담당 리뷰/구현을 거쳐 확정한다. 검증된 capabilities/후보 증거가 없는 backend는 real rag readiness를 완료로 표시하지 않는다. v1 호출이 성공했다는 이유로 v2 준비 완료가 아니다.
 
 새 정책 이름은 `rag-rerank-v2`이며 기존 `rag-rerank-v1`을 조용히 변경하지 않는다. 매핑 `genre-map-v1`과 알고리즘 버전은 독립이다. 영화·TV별 정규화 모집단/경계·결측·동점·대표 벡터/문서 해시를 기존 평가 코드와 대조하여 고정한 뒤 API 평가한다. doc-v1/title_text canonical 입력이 다르면 ingest 데이터 이행이 별도 선행된다.
 

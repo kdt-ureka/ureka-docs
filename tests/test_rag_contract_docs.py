@@ -14,6 +14,11 @@ class RagContractDocs(unittest.TestCase):
         api = (ROOT / 'api/ureka_API명세서_v1.0.md').read_text()
         row = next(x for x in api.splitlines() if x.startswith('| INT-REC-001 |'))
         self.assertIn('recommend-rag-v1', row, 'AC-T1-CONTRACT-CONSISTENCY')
+        self.assertIn('직접 전환', text, 'AC-T1-CONTRACT-CONSISTENCY')
+        self.assertIn('RECOMMEND_COMPLETION_RESERVE_SECONDS', text, 'AC-T1-CONTRACT-CONSISTENCY')
+        schema = (ROOT / 'api/recommend-rag-v1_공통스키마.md').read_text()
+        for value in ('conditionSources', 'effectiveConditions', 'overview', 'situations', 'tags', 'genres', 'runtime', 'cast', 'CLARIFY', 'OUT_OF_SCOPE'):
+            self.assertIn(value, schema, 'AC-T1-CONTRACT-CONSISTENCY')
         self.assertTrue((ROOT / 'db/erd-v1.1/05_RAG_A안_검색확장_인계.md').is_file())
 
 

@@ -20,13 +20,15 @@
 
 추천은 검증된 UUID만 0~3편 반환한다. chat은 상세를 조회해 같은 UUID와 이유를 결합하고 없는 작품은 제외·shortage로 처리한다. malformed 상세는 upstream 오류다. chat이 새 작품/이유를 AI로 만들지 않는다. 부분 상세 누락 후 AI로 보충하지 않는다.
 
-## 3. INT-REC-001 병행 계약
+## 3. INT-REC-001 직접 전환 계약
 
-URL POST /internal/v1/recommendations는 유지한다. 새 contractVersion은 recommend-rag-v1, 기존 recommend-search-v2는 전환 기간에만 별도 schema/분기로 유지한다. 버전 없이 응답을 추측하지 않는다. X-Request-Id와 requestId는 일치하며 X-Internal-Token은 기존 제거 조건 충족 전까지 검사한다.
+URL POST /internal/v1/recommendations는 유지한다. 새 contractVersion은 recommend-rag-v1이다. 새 배포는 recommend-search-v2와 병행하지 않는다. recommend의 rag-v1 모의 계약 시험을 먼저 완료한 뒤 chat 호출 전환과 해석·답변AI 제거를 같은 변경으로 적용한다. 버전 없이 응답을 추측하지 않는다. X-Request-Id와 requestId는 일치하며 X-Internal-Token은 기존 제거 조건 충족 전까지 검사한다.
+
+요청·응답 필드의 타입·허용값·분기별 필수/null 규칙은 [공통 스키마](../api/recommend-rag-v1_공통스키마.md)를 따른다. 아래 deadlineAt은 예시이며 기본 예약시간을 뜻하지 않는다.
 
 요청 예시:
 ```json
-{"contractVersion":"recommend-rag-v1","requestId":"trace-id","deadlineAt":"2026-11-16T12:00:15+09:00","requestKind":"CHAT","query":"비 오는 날 잔잔한 영화","preferences":{"genreIds":[],"ottProviderIds":[],"eraIds":[]},"conditions":{},"finalOverrides":{},"previousInterpretation":null,"excludedContentIds":[],"targetCount":3}
+{"contractVersion":"recommend-rag-v1","requestId":"trace-id","deadlineAt":"2026-11-16T12:00:12+09:00","requestKind":"CHAT","query":"비 오는 날 잔잔한 영화","preferences":{"genreIds":[],"ottProviderIds":[],"eraIds":[]},"conditions":{},"finalOverrides":{},"previousInterpretation":null,"excludedContentIds":[],"targetCount":3}
 ```
 
 | 필드 | 계약 |
@@ -41,7 +43,7 @@ URL POST /internal/v1/recommendations는 유지한다. 새 contractVersion은 re
 
 응답 예시:
 ```json
-{"contractVersion":"recommend-rag-v1","responseType":"RECOMMEND","recommendations":[{"contentId":"00000000-0000-7000-8000-000000000020","reason":"줄거리와 추천 상황을 근거로 고른 작품이에요.","evidence":["overview","situations"]}],"notice":"조건에 맞는 작품이 1편뿐이에요.","messageCode":null,"aiGenerated":true,"shortage":true,"suggestedGenres":[],"interpretation":{"schemaVersion":"interpretation-v1","intent":"recommend","filters":{},"semanticQuery":"잔잔한 영화","conditionSources":{},"effectiveConditions":{}},"metadata":{"resultCount":1,"promptVersions":{"interpret":"interp-v3.2.1","generate":"gen-v4.1"},"modelVersion":"gemini-3.1-flash-lite","mappingVersion":"genre-map-v1","policyVersion":"rag-rerank-v2","embeddingProfile":{},"mock":false}}
+{"contractVersion":"recommend-rag-v1","responseType":"RECOMMEND","recommendations":[{"contentId":"00000000-0000-7000-8000-000000000020","reason":"줄거리와 추천 상황을 근거로 고른 작품이에요.","evidence":["overview","situations"]}],"notice":"조건에 맞는 작품이 1편뿐이에요.","messageCode":null,"aiGenerated":true,"shortage":true,"suggestedGenres":[],"interpretation":{"schemaVersion":"interpretation-v1","intent":"recommend","filters":{},"semanticQuery":"잔잔한 영화","conditionSources":{},"effectiveConditions":{}},"metadata":{"resultCount":1,"promptVersions":{"interpret":"interp-v3.2.1","generate":"gen-v4.1","backfill":null},"modelVersion":"gemini-3.1-flash-lite","mappingVersion":"genre-map-v1","policyVersion":"rag-rerank-v2","embeddingProfile":{},"mock":false,"execution":{},"ignoredConditions":[]}}
 ```
 
 | responseType | recommendations | 처리 |
@@ -66,7 +68,7 @@ metadata에 단계별 모델·프롬프트·시도 횟수·토큰/추정비용·
 
 ## 5. 전체 기한·재시도·저장
 
-전체15초는 chat 처리 시작부터 해석·임베딩·DB·선택·보충·상세조회·최종 저장까지다. recommend에는 남은 deadlineAt을 전달하고 chat의 상세/저장 예산을 확보한다. 저장 commit 후 result/done을 보낸다. 브라우저 표시 완료는 별도 측정하며 p95 5초는 장기 측정 목표다. 고정 해석3초·생성5초 상한이나 서버9초 마감을 새로 채택하지 않는다.
+전체15초는 chat 처리 시작부터 해석·임베딩·DB·선택·보충·상세조회·최종 저장까지다. chat은 전체 처리 마감 `processing_deadline_at`에서 상세 조회·최종 검증·저장 예약 예산을 뺀 **recommend 전용 마감**을 `deadlineAt`으로 전달한다. 예약 예산은 chat 소유 설정 `RECOMMEND_COMPLETION_RESERVE_SECONDS`이며 0보다 크고 15초보다 작은 값이어야 한다. 초기 초 수는 이번 결정에서 확정하지 않았으므로 임의의 2초를 기본값으로 문서화하지 않는다. rag-v1을 켤 때 이 설정은 필수이며 실측으로 값을 정한다. 이미 소비한 시간을 기준으로 남은 recommend 예산이 0 이하면 호출하지 않고 504로 종료한다. recommend는 전달받은 마감까지만 처리하고 chat은 별도로 원래 전체 마감 안에 상세 조회·검증·저장 commit을 완료한다. 예약 예산은 성공 보장이 아니므로 실제 통합시험에서 경계를 검증한다. 저장 commit 후 result/done을 보낸다. 브라우저 표시 완료는 별도 측정하며 p95 5초는 장기 측정 목표다. 고정 해석3초·생성5초 상한이나 서버9초 마감을 새로 채택하지 않는다.
 
 각 외부 AI/임베딩 호출은 실패만 최초 포함 기본 최대3회, 명시 설정 최대4회 시도한다. 성공 즉시 종료, 남은 기한 없으면 새 시도 없음, SDK 포함 이중재시도 금지. recommend는 자기 해석·임베딩·생성·보충 호출만 재시도하고 chat은 페르소나 생성만 자체 재시도한다. DB/일반 HTTP에 자동 적용하거나 chat이 recommend 요청 전체를 재시도하지 않는다. 영구 인증·설정·규칙 오류는 반복하지 않는다.
 
@@ -74,8 +76,22 @@ metadata에 단계별 모델·프롬프트·시도 횟수·토큰/추정비용·
 
 ## 6. 구현 범위와 전환
 
-이번 범위는 docs/chat/recommend/Notion이다. content/frontend/local/ingest/gitops 소스는 수정하지 않는다. [검색 확장 인계](../db/erd-v1.1/05_RAG_A안_검색확장_인계.md)를 먼저 합의하며 해당 구현 전 실제 검색/평가 완료를 표시하지 않는다. doc-v1/title_text는 canonical 입력·해시를 비교해 대응하고 불일치하면 별도 데이터 이행이 필요하다.
+계약 영향 범위는 docs/chat/recommend/Notion이다. **chat 구현은 박준우(chat 담당), recommend 구현은 나종원(recommend 담당)**이 맡는다. 박준우 작업은 docs/chat/Notion 수정과 계약·연동 검증이며 recommend 소스는 중복 구현하지 않는다. content/frontend/local/ingest/gitops 소스는 수정하지 않는다. content 범위·일정이 확정되지 않은 상태에서도 공통 계약과 chat 모의 연동 준비는 진행한다. [검색 확장 인계](../db/erd-v1.1/05_RAG_A안_검색확장_인계.md)는 content 담당 확인이 필요한 요청이며 수락된 업무/일정이나 search_contents_v2 구현 확정을 뜻하지 않는다. 해당 준비 전 실제 검색·평가·최종 전환을 완료로 표시하지 않는다. doc-v1/title_text는 canonical 입력·해시를 비교해 대응하고 불일치하면 별도 데이터 이행이 필요하다.
 
-RECOMMEND_CONTRACT 설정은 search-v2/rag-v1 병행, 초기 기본 search-v2, 계약/실제 통합·평가 후 rag-v1 전환. 어느 설정이든 일반대화는 고정 안내만 제공한다. 롤백은 한시적으로 설정 복귀, 실제 전환 후1스프린트 구 경로 보존 뒤 제거 PR. 구 코드 제거 후에는 이전 이미지+설정으로 복귀한다. 이 문서는 prod 전환 승인이나 운영 배포 실행을 뜻하지 않는다.
+recommend-rag-v1로 직접 전환한다. search-v2 병행·설정만 롤백·1스프린트 구 경로 보존은 이번 후속 결정으로 폐기한다. 순서는 recommend 담당의 rag-v1 구현·모의시험 통과 → chat 담당의 rag-v1 호출 전환과 해석·답변AI 제거를 같은 변경으로 적용 → 실제 데이터 통합·평가 → 최종 전환이다. content 미확정 중에는 모의 경로 준비까지만 수행한다. chat AI를 먼저 지워 기존 추천을 중단시키지 않는다.
+
+롤백은 검증된 **이전 chat/recommend 이미지와 호환 설정의 묶음**으로 복귀한다. 구 이미지는 일반대화AI를 포함할 수 있으므로 일반대화 차단을 확인하지 못한 이미지는 사용자 트래픽에 다시 노출하지 않는다. 이 경우 추천 진입을 일시 중단하고 검증된 조합을 복구한다. 새 코드에 search-v2 상시 분기를 유지하는 방식으로 해결하지 않는다. 운영 전환·중단/복귀 시험은 후속이며 이 문서가 prod 배포 승인을 뜻하지 않는다.
+
+### 후속 확인 항목
+
+- content(Joonkwakk·송준혁): 확장 검색 지원 가능 범위·함수/권한·일정 확인. 현재 수락/일정 미확정이며 코드 수정은 이번 범위 밖이다.
+- PD: CHAT-002/003에서 인사·날씨가 M3 고정 안내로 바뀌는 화면 영향 공유. 새 칩/화면을 구현한 것으로 표시하지 않는다.
+- CN: recommend 생성모델의 키 주입·권한·사용 한도·모델 설정과 kind 준비 확인. 임베딩 키로 생성도 가능하다고 가정하지 않는다. gitops 변경은 후속이다.
+- AI/ingest: 검색 가능한 평가 데이터·OTT 적재·초기 적재 절차 확인([ingest#16](https://github.com/kdt-ureka/ureka-ingest/issues/16)). 실제 적재 검증/평가 일정은 미확정이다.
+
 
 계약 PR→리뷰/병합→Notion 현행 동기화→양 서비스 구현/모의시험→content 의존성 준비→실제 통합·평가v4 동일11개 기준 재실행 순서다. 평가 원본/루브릭/프롬프트/데이터/모델 버전 없으면 과거 수치로 합격 대체하지 않는다. Notion 수정 시 맨 아래 날짜·변경내역·docs PR 링크를 기록하며 실험 PDF 원문은 이력으로 보존한다.
+
+## 수정내역
+
+2026-11-16 박준우(AI) 결정·docs#48 리뷰 반영: 구현 담당 분리, recommend 전용 마감/예약 설정 정의, rag-v1 직접 전환·이미지 복귀, 공통 스키마와 content 미확정 중 진행 경계 명시.

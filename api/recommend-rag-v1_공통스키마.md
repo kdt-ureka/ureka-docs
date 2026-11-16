@@ -1,0 +1,101 @@
+# recommend-rag-v1 공통 스키마
+
+2026-11-16 박준우(AI) 결정. docs#48 리뷰 반영. chat/recommend가 같은 검증기를 구현하기 위한 HTTP 계약이다. 프롬프트 내부 snake_case를 HTTP camelCase로 변환하는 책임은 recommend에 있다. [책임·기한·전환](../architecture/02-chat-AI-오케스트레이션.md), [공개 조건 검증](Validation기준문서_v1.0.md)을 함께 따른다.
+
+## 1. 공통 타입
+
+- object는 명시된 속성만 허용한다(additionalProperties=false). JSON boolean과 정수/문자열을 강제 변환하지 않는다. 선택 필드는 생략 가능하며 nullable로 명시한 필드만 null 허용한다.
+- UUID는 하이픈 있는 소문자 canonical UUID 문자열. ID 배열은 중복 금지이며 각 배열 최대100개(제외작품 배열만1000개).
+- nonempty string은 trim 후 빈 문자열 금지. query/semanticQuery는 NFC·최대2000자, reason/notice는 nonempty string이다. requestId는 `[A-Za-z0-9._:-]{1,128}`이며 X-Request-Id와 같아야 한다.
+- deadlineAt은 timezone 있는 ISO8601 문자열이며 **chat 예약시간을 뺀 recommend 마감**이다. 과거 마감은504, 형식 오류는400이다. 전체15초 마감 자체를 의미하지 않는다.
+- 입력오류는400 COMMON_INVALID_INPUT, 잘못된 recommend 응답은 chat에서502 AI_UPSTREAM_ERROR. 정상0건과 장애를 구분한다.
+
+## 2. 요청
+
+아래 필드 모두 필수다. 조건 객체 안의 개별 속성은 선택이다.
+
+| 필드 | 타입·허용값 |
+|---|---|
+| contractVersion | literal recommend-rag-v1 |
+| requestId | requestId 문자열 |
+| deadlineAt | 위 마감 문자열 |
+| requestKind | enum CHAT, GENRE |
+| query | CHAT: nonempty string; GENRE: null |
+| preferences | {genreIds: UUID[], ottProviderIds: UUID[], eraIds: UUID[]}; 세 속성 필수 |
+| conditions | PublicConditions |
+| finalOverrides | PublicConditions |
+| previousInterpretation | Interpretation 또는 null |
+| excludedContentIds | UUID[], 최대1000 |
+| targetCount | 정수 literal 3 |
+
+PublicConditions의 허용 속성은 genreIds/situationIds/moodIds(UUID[]), minRuntimeMinutes/maxRuntimeMinutes(정수0~600), excludeWatched(boolean)뿐이다. 이 객체의 속성에 명시 null은 허용하지 않는다. 최소/최대가 둘 다 있으면 min<=max. 누락은 유지·빈배열은 해제다. GENRE는 conditions.genreIds에 유효한 장르 UUID3개 이상을 포함한다. 최소 개수는 카탈로그/중복 검증 이후 센다.
+
+## 3. Interpretation
+
+객체 자체와 다음6개 속성은 필수다. null은 허용하지 않는다. compact UTF-8 JSON 직렬화 크기 최대32768바이트. 이전 해석과 이번 해석은 같은 타입이다.
+
+| 속성 | 타입·허용값 |
+|---|---|
+| schemaVersion | literal interpretation-v1 |
+| intent | enum recommend, refine, clarify, title_search, out_of_scope |
+| filters | Filters (아래 표; {} 가능) |
+| semanticQuery | string 최대2000자; recommend/refine에서는 nonempty, clarify/title_search/out_of_scope는 빈 문자열 허용 |
+| effectiveConditions | PublicConditions; {} 가능, 이번 요청에 확정 적용한 공개 조건 |
+| conditionSources | SourceMap; {} 가능 |
+
+Filters는 다음 속성만 허용한다. 생략된 속성은 조건 없음이다. 명시 null 대신 생략한다. 각 배열은 중복 금지/최대100개다. UUID와 TMDB장르 번호는 서로 다른 타입이다.
+
+| 속성 | 타입·범위 |
+|---|---|
+| media | enum movie, series, variety, tv; 미지정은 속성 생략 |
+| genresAny, genresAll, genresNone | 정수 TMDB genre ID 배열(양수). 실제 지원 ID·화면 매핑은 버전 있는 카탈로그/검색 backend와 대조 |
+| runtimeMin, runtimeMax | 정수0~600. 둘 다 있으면 min<=max |
+| kidsSafe | boolean |
+| ratingMax | enum ALL, 12, 15, 19 (문자열) |
+| countries | 대문자 ISO3166-1 alpha-2 코드 문자열 배열; backend 지원 목록 대조 |
+| languages | 소문자 ISO639-1 코드 문자열 배열; backend 지원 목록 대조 |
+| releaseYearMin, releaseYearMax | 정수1~9999; min<=max |
+| seasonsMin, seasonsMax, episodesMin, episodesMax | 0 이상 정수; 같은 단위 min<=max |
+| people, referenceTitles, excludeTitles | nonempty string 배열; 실제 인물·제목 매칭은 지원 backend에서만 수행 |
+| scopeNote | enum episode (시즌/회차 자체 추천 미지원); 해당없음은 생략 |
+
+SourceMap은 위 Filters 및 PublicConditions의 각 필드에 대해 출처를 기록하는 object다. 키는 `filters.<허용 속성>` 또는 `effectiveConditions.<허용 속성>`만 가능하며 실제 결과에 존재하는 속성만 기록한다. 값은 enum FINAL_OVERRIDE, CURRENT_TEXT, SCREEN_SELECTION, PREVIOUS_INTERPRETATION, POLICY다. 조건 충돌 우선순위는 FINAL_OVERRIDE > CURRENT_TEXT > SCREEN_SELECTION > PREVIOUS_INTERPRETATION. POLICY는 우선순위 경쟁 값이 아니라 항상 성인물 제외·TV runtime 예외 같은 코드 정책에만 사용한다. 해제한 조건의 출처는 실행 metadata에 별도 보존한다.
+
+series/variety이면 runtimeMin/runtimeMax 및 effectiveConditions의 시간 속성을 제거하고 metadata.ignoredConditions에 제거한 필드 이름과 TV_RUNTIME_UNAVAILABLE 사유를 기록한다. 삭제하지 않은 것처럼 SourceMap을 남기지 않는다. 이 예외가 나머지 조건을 해제하지 않는다.
+
+## 4. 결과 item·evidence
+
+RecommendationItem은 contentId(UUID), reason(nonempty string), evidence(아래 enum 배열, 최소1개·중복금지) 세 속성만 가지며 모두 필수다. 반환 item은 최대3개, contentId는 서로 달라야 한다.
+
+**evidence 허용값:** `overview`, `tags`, `situations`, `genres`, `runtime`, `cast`.
+
+실제 후보 데이터에 존재하는 필드만 근거로 쓴다. runtime이 없는 TV에는 runtime 근거를 반환하지 않는다. cast는 평가 프롬프트의 출연·감독/제작자 근거 분류다. enum membership 검사는 근거의 사실 충실도 검증을 대체하지 않는다. 외부 ID(content_key)/영화번호를 UUID contentId로 반환하지 않는다.
+
+## 5. 응답 종류별 필수/null
+
+아래10개 필드는 **모든 응답에서 반드시 존재**한다. interpretation은 해석 성공 결과를 뜻하며 해석 자체 실패는 성공 응답을 반환하지 않는다.
+
+| 필드 | RECOMMEND | CLARIFY | OUT_OF_SCOPE |
+|---|---|---|---|
+| contractVersion | literal recommend-rag-v1 | 동일 | 동일 |
+| responseType | literal RECOMMEND | literal CLARIFY | literal OUT_OF_SCOPE |
+| recommendations | item 배열0~3개, null 금지 | null | null |
+| notice | 0~2편 nonempty; 3편 null 또는 정책 안내 nonempty | nonempty 되묻기 | null (chat 고정안내) |
+| messageCode | 0편 M1; 1~3편 null 또는 안전대체 M5 | null | M3 또는 TITLE_SEARCH_UNAVAILABLE |
+| aiGenerated | boolean; 고정대체 이유 하나라도 있으면 false | true (해석AI 되묻기) | false |
+| shortage | item<3이면 true, 3이면 false | false | false |
+| suggestedGenres | UUID[]; 계산 안 됐으면 []; null 금지 | [] | [] |
+| interpretation | Interpretation, intent recommend/refine | Interpretation, intent clarify | Interpretation, intent out_of_scope 또는 title_search |
+| metadata | Metadata | Metadata | Metadata |
+
+TITLE_SEARCH responseType은 후속 예약이며 현행 응답에는 허용하지 않는다. intent=title_search는 OUT_OF_SCOPE + TITLE_SEARCH_UNAVAILABLE로 구분하며 검색0건(M1)으로 바꾸지 않는다. 0편도 정상 검색을 거친 RECOMMEND이며 해석 실패와 다르다.
+
+Metadata는 resultCount(정수0~3, RECOMMEND item 수와 일치/그외0), promptVersions(object: interpret/generate/backfill 각 nonempty string 또는 null), modelVersion(nonempty string), mappingVersion/policyVersion(nonempty string 또는 null), embeddingProfile(object 또는 null), mock(boolean), execution(object), ignoredConditions(array)를 필수로 가진다. 실행하지 않은 단계의 promptVersions는 null. 검색하지 않은 CLARIFY/OUT_OF_SCOPE의 mapping/policy/profile은 null이다.
+
+execution은 단계별 운영 계측을 위한 확장 metadata이며 추천 판단 입력으로 재전달하지 않는다. 알려진 단계는 interpret/embedding/search/generate/backfill. 각 단계의 attempts는0~4 정수, latencyMs는0 이상 수 또는 null, inputTokens/outputTokens/estimatedCostUsd는0 이상 수 또는 null이다. 응답·프롬프트 원문/키/계정ID는 담지 않는다. ignoredConditions의 각 항목은 {field: nonempty string, reason: literal TV_RUNTIME_UNAVAILABLE}이다. embeddingProfile은 기존 DB 검색 profile 계약과 일치해야 하며 임의의 {}를 준비 완료로 해석하지 않는다.
+
+## 6. 예시와 검증 책임
+
+오케스트레이션의 축약 예시는 설명용이며 실제 응답은 위 필수 metadata까지 채워야 한다. chat/recommend의 계약 fixture에는 RECOMMEND0/1/3, CLARIFY, OUT_OF_SCOPE, 제목미지원, 대체false와 잘못된 null/enum/evidence/개수/상태버전을 모두 포함한다. 문서 수동 검사만으로 두 서비스 validator가 일치한다고 표시하지 않는다.
+
+content backend의 필터·후보·정규화 상세는 [검색확장 인계](../db/erd-v1.1/05_RAG_A안_검색확장_인계.md)의 외부 의존성이며 이 HTTP 스키마로 content 구현 수락을 대신하지 않는다.
