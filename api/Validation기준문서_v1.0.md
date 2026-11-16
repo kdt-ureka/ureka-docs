@@ -162,3 +162,7 @@ Kotlin은 `codePointCount`, TypeScript는 `[...value].length`로 글자 수를 �
 | 러닝타임 | 0, 600, `min = max` | -1, 601, `min > max` |
 | 검색어 | 1자, 100자 | 공백만, 101자, 줄바꿈 |
 | `limit` | 1, 100 | 0, 101, 문자열 |
+
+## recommend-rag-v1 후속 검증 (2026-11-16 박준우(AI) 결정)
+
+[오케스트레이션](../architecture/02-chat-AI-오케스트레이션.md)의 요청/분기별 응답을 검증한다. finalOverrides > 현재 문장 명시 조건 > 화면 선택값 > 이전 해석 조건이며 값 출처를 유지한다. GENRE는 query=null·장르3개 이상, CHAT은 비어 있지 않은 query, targetCount=3. unknown 필드·버전·중복 UUID·모순된 shortage·빈 reason을 거절한다. 이전 상태 최대32KiB·버전·actor 소유권을 검사한다.
