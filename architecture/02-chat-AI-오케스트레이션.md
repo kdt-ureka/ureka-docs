@@ -7,6 +7,7 @@
 - chat: JWT·actor 소유권·접수/차감·멱등·불변 입력 snapshot·전체 deadline·제외 목록·이전 해석 전달·최종 작품 상세 결합·저장·SSE·페르소나 생성 AI.
 - recommend: 현재 문장 해석·조건 병합/검증·질의 임베딩·허용 DB 함수 검색·후보 재정렬·15편 중 최대3편 선택·추천 이유/근거·되묻기/부족 안내·코드 보충·안전 대체·실행 버전. 사용자 기록 DB는 소유하지 않는다.
 - content: 작품·검색 DB 소유 및 상세/current provider projection. recommend는 허용 함수만 실행하며 원본 테이블 직접 SELECT/JOIN으로 우회하지 않는다. chat은 content_db에 직접 접근하지 않는다.
+- recommend → content 읽기 전용 호출: recommend는 해석 입력용으로 화면 선택지 UUID(장르·상황·기분)를 이름으로 바꾸기 위해 content 공개 API `API-CONTENT-001`(GET `/api/content/v1/catalogs`, 인증 없음)을 호출한다. 사용자 정보·대화 내용은 보내지 않는다. 호출은 recommend 전용 마감 안에서만 하고 일반 HTTP 호출과 같이 자동 재시도하지 않으며, 실패하면 의존성 오류 503으로 처리한다. 응답은 recommend가 짧게 캐시할 수 있다. 이 호출은 선택지 이름 조회이며 검색 DB 접근이 아니다. 배포에서는 recommend → content 통신 허용과 recommend의 content 주소 설정이 필요하다.
 
 추천 상담: chat 접수 → recommend 해석 → 검색 전 hard filter → 의미검색100·재정렬 → 관련도10+유명작5 → 생성·검증·필요시 보충 → chat 상세 결합·검증 → 저장 commit → result/done.
 서비스 밖 요청: recommend OUT_OF_SCOPE → chat 고정 M3 → 저장/SSE. chat 자유 답변 AI는 호출하지 않는다. 입력창·메시지 API·대화 이력은 추천 상담용으로 유지한다. 시스템 장르 추천은 유지하고 GENRE 모드에서 해석을 생략한다.
@@ -95,3 +96,5 @@ recommend-rag-v1로 직접 전환한다. search-v2 병행·설정만 롤백·1�
 ## 수정내역
 
 2026-11-16 박준우(AI) 결정·docs#48 리뷰 반영: 구현 담당 분리, recommend 전용 마감/예약 설정 정의, rag-v1 직접 전환·이미지 복귀, 공통 스키마와 content 미확정 중 진행 경계 명시.
+
+2026-11-16 나종원(AI) recommend 해석 단계 구현(ureka-recommend PR #36) 리뷰 반영: recommend → content 카탈로그 읽기 호출 관계 명시.
