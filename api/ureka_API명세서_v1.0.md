@@ -212,7 +212,7 @@
 | 15.0 | Alertmanager 인증 | 토큰 없음, ops.service_credentials 삭제 | API-OPS-005 | 없음 | 확정 |
 | 16.0 | 작품 범위 | 영화와 TV 시리즈 적재. 시즌·회차 추천 제외. `media_type`은 movie/tv 구조 유형, `content_type`은 화면 작품 분류로 독립 관리하며 API `contentTypeId`는 해당 CONTENT_TYPE 선택지 UUID | API-CONTENT-001~003, API-CONTENT-009, INT-CONTENT-001 | 콘텐츠 유형별 검색 predicate는 별도 확정 | 확정 |
 | 17.0 | 탈퇴 처리 | 계정 잠금 후 서비스별 비동기 재시도, API-AUTH-009는 202 | API-AUTH-009, INT-USER-001 | 없음 | 확정 |
-| 18.0 | 성인물 노출 | contents.is_adult 저장만 정의됨 | API-CONTENT-002, API-CONTENT-003, INT-CONTENT-001 | is_adult 작품의 검색·추천 노출 여부 | 결정 필요 |
+| 18.0 | 성인물 추천 노출 | is_adult=true는 항상 추천 제외, 19세 등급 기본 포함 | INT-REC-001 | content 공개 탐색 정책은 별도 범위, 추천 검색 구현 인계 필요 | 추천 정책 확정 (2026-11-16 박준우(AI)) |
 
 ## 2026-11-16 A안 후속 결정
 
