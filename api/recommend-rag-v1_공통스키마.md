@@ -30,6 +30,12 @@
 
 PublicConditions의 허용 속성은 genreIds/situationIds/moodIds(UUID[]), minRuntimeMinutes/maxRuntimeMinutes(정수0~600), excludeWatched(boolean)뿐이다. 이 객체의 속성에 명시 null은 허용하지 않는다. 최소/최대가 둘 다 있으면 min<=max. 누락은 유지·빈배열은 해제다. GENRE는 conditions.genreIds에 유효한 장르 UUID3개 이상을 포함한다. 최소 개수는 카탈로그/중복 검증 이후 센다.
 
+### 확정된 시청 제외와 미확정 조건
+
+`finalOverrides.excludeWatched=true`는 가장 높은 우선순위로 확정된 값이다. chat은 recommend 호출 전에 본인 actor의 시청 클릭 작품 ID를 직전 추천 제외 ID와 합쳐 중복 없이 excludedContentIds에 전달한다. actor ID/JWT/시청 시각은 전달하지 않는다. 조회 시간도 기존 마감 예산을 소모한다. 합집합이1000개를 넘으면 일부를 조용히 누락하거나 여러 검색으로 우회하지 않고400 COMMON_INVALID_INPUT으로 거절한다. 상한과 오류는 목록 전달 계약의 한계이며 사용량 환불 정책을 바꾸지 않는다.
+
+최종 수정값이 false이거나 없으면 화면·이전 조건의 true만 보고 시청 ID를 선제 제외하지 않는다. 현재 문장으로 조건이 뒤집힐 수 있기 때문이다. 현재 계약에서는 recommend의 effectiveConditions를 받아 chat 최종 카드에서 제외하므로 부족이 생길 수 있다. 해석 후 검색 전에 조건부 목록을 적용하는 방법, 개인정보 경계·목록 크기·D54 보충은 별도 docs 이슈에서 확정하며 새 필드를 임의로 추가하지 않는다.
+
 ## 3. Interpretation
 
 객체 자체와 다음6개 속성은 필수다. null은 허용하지 않는다. compact UTF-8 JSON 직렬화 크기 최대32768바이트. 이전 해석과 이번 해석은 같은 타입이다.
@@ -92,7 +98,7 @@ TITLE_SEARCH responseType은 후속 예약이며 현행 응답에는 허용하�
 
 Metadata는 resultCount(정수0~3, RECOMMEND item 수와 일치/그외0), promptVersions(object: interpret/generate/backfill 각 nonempty string 또는 null), modelVersion(nonempty string), mappingVersion/policyVersion(nonempty string 또는 null), embeddingProfile(object 또는 null), mock(boolean), execution(object), ignoredConditions(array)를 필수로 가진다. 실행하지 않은 단계의 promptVersions는 null. 검색하지 않은 CLARIFY/OUT_OF_SCOPE의 mapping/policy/profile은 null이다.
 
-execution은 단계별 운영 계측을 위한 확장 metadata이며 추천 판단 입력으로 재전달하지 않는다. 알려진 단계는 interpret/embedding/search/generate/backfill. 각 단계의 attempts는0~4 정수, latencyMs는0 이상 수 또는 null, inputTokens/outputTokens/estimatedCostUsd는0 이상 수 또는 null이다. 응답·프롬프트 원문/키/계정ID는 담지 않는다. ignoredConditions의 각 항목은 {field: nonempty string, reason: literal TV_RUNTIME_UNAVAILABLE}이다. embeddingProfile은 기존 DB 검색 profile 계약과 일치해야 하며 임의의 {}를 준비 완료로 해석하지 않는다.
+execution은 단계별 운영 계측을 위한 확장 metadata이며 추천 판단 입력으로 재전달하지 않는다. 허용 단계 이름은 interpret/embedding/search/generate/backfill 다섯 개뿐이며 다른 이름은 허용하지 않는다. 재정렬·유명작 검색은 search에 포함한다. 새 단계 추가는 공통 계약 변경과 chat/recommend 검증기 동기화 후 적용한다. 각 단계의 attempts는0~4 정수, latencyMs는0 이상 수 또는 null, inputTokens/outputTokens/estimatedCostUsd는0 이상 수 또는 null이다. 응답·프롬프트 원문/키/계정ID는 담지 않는다. ignoredConditions의 각 항목은 {field: nonempty string, reason: literal TV_RUNTIME_UNAVAILABLE}이다. embeddingProfile은 기존 DB 검색 profile 계약과 일치해야 하며 임의의 {}를 준비 완료로 해석하지 않는다.
 
 ## 6. 예시와 검증 책임
 
