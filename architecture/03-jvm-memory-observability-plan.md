@@ -21,8 +21,8 @@
 | Grafana 단일 서버 | 데이터 소스·대시보드 자동 등록, 익명 접근 끔 |
 | kubelet/cAdvisor | 앱 수정 없이 **전체 네임스페이스의 전 서비스 Pod** CPU·메모리 시계열. 노드의 HTTPS 10250, CA·서비스 계정 인증 |
 | kube-state-metrics 단일 서버 | Pod 재시작·상태·컨테이너 request/limit. Pod·node만 읽는 최소 RBAC |
-| auth·content | 승인된 관측 이미지에서 observability 프로필, 내부 9091 `/actuator/prometheus`, 내부 토큰 보호 |
-| chat API | 기존 `/internal/v1/metrics`, 내부 토큰 보호. worker별 HTTP endpoint가 있다고 가정하지 않음 |
+| auth·content | 승인된 관측 이미지에서 observability 프로필, 내부 9091 `/actuator/prometheus`, **수집 전용 토큰** 보호 |
+| chat API | `/internal/v1/metrics` 경로 유지. 현재 업무 내부 토큰을 쓰므로 전용 수집 자격 지원을 담당자와 확인한 뒤 별도 활성화. worker별 HTTP endpoint가 있다고 가정하지 않음 |
 | 후속 | ops 앱 지표는 다음 주, recommend 앱 지표는 담당자 별도 요청. 둘의 **Pod 지표는 첫 설치부터** 포함 |
 
 Alertmanager·Loki/CloudWatch·Tempo·node-exporter·Pushgateway는 이번 설치에 추가하지 않는다. 로그 방식은 CN 공동 결정 전이다. 알림 규칙 초안을 Prometheus에서 평가하되, 알림 수신·ops 자동 등록까지 완료됐다고 하지 않는다.
@@ -35,11 +35,13 @@ Alertmanager·Loki/CloudWatch·Tempo·node-exporter·Pushgateway는 이번 설�
 
 - auth#29·content#42는 Spring Boot 관리 버전의 Prometheus registry와 별도 관리 포트 9091을 추가한다. 기본 프로필은 health만 노출한다.
 - 기존 업무 포트 8080·Service 80·healthz/readyz·JWT 규칙을 유지한다. 관측 프로필·수집 설정은 각 서비스의 승인 이미지가 나온 뒤 명시적으로 활성화한다.
-- `X-Internal-Token`은 기존 서비스 Secret과 일치하는 값을 파일로 마운트해 Prometheus가 읽는다. 사용자 JWT를 수집 자격으로 쓰지 않는다. 빈 값·잘못된 값·토큰 없음은 거절한다.
-- 관측 Secret은 운영자가 EC2 안에서 준비한다. 실제 토큰은 Git·명령 인자·출력·ConfigMap에 넣지 않는다. Prometheus에는 Secret 조회 RBAC를 주지 않는다.
+- auth·content는 `METRICS_SCRAPE_TOKEN` → `ureka.observability.scrape-token`을 사용한다. 업무용 `INTERNAL_SERVICE_TOKEN`을 재사용하지 않고 서비스별 수집 값도 분리한다. 헤더 이름은 `X-Internal-Token`을 유지하되 지표 조회에 사용하는 값은 별도다. 빈 값·공백·잘못된 값·토큰 없음은 거절하며, 업무 토큰의 지표 조회와 수집 토큰의 `/internal` 접근도 거부 시험으로 확인한다.
+- 수집 자격은 dev의 `ureka-auth-metrics`·`ureka-content-metrics` Secret(`METRICS_SCRAPE_TOKEN` 키)에 준비하고, Prometheus에는 필요한 수집 값만 observability의 `ureka-metrics-tokens` 파일로 마운트한다. 기존 업무 Secret을 그대로 복제하지 않는다. 실제 토큰은 Git·명령 인자·출력·ConfigMap에 넣지 않으며 Prometheus에는 Secret 조회 RBAC가 없다.
+- 설치 준비 스크립트는 수집 값을 별도로 생성하고 기존 수집 값은 보존한다. 업무 토큰과의 동일 값·서비스 간 중복·빈 값·관측 측 불일치를 확인하면 덮어쓰지 않고 중단한다. 회전은 양쪽 Secret·앱 재기동·수집 복구 순서를 공동 검토한다.
+- chat의 기존 내부 토큰을 Prometheus에 넘기면 업무 API 자격 공유 문제가 남는다. 목표에서 제외하지는 않지만, 전용 수집 자격 지원·승인 이미지·Secret 연결 확인 전에는 `appMetrics.chatEnabled=false`로 job과 토큰 파일 마운트를 끈다. 기존 업무 토큰으로 우회하지 않는다. 이 선행 조건은 chat 담당·CN과 별도 조율해야 하며 현재 완료로 표시하지 않는다.
 - 9091은 Ingress·NodePort·hostPort·외부 포트로 공개하지 않는다. frontend의 업무 프록시에도 추가하지 않는다.
 - **EC2의 k3s는 NetworkPolicy 강제 기능이 기본으로 켜져 있다.** kind의 CNI 부재 조건은 EC2 설치 보류 조건이 아니다. 다만 해당 서버에서 비활성화하지 않았는지와 규칙의 실제 효과는 규진님과 확인한다.
-- 9091은 observability 네임스페이스의 지정 Prometheus Pod만 허용한다. 기존 다른 ingress 허용 정책과 합쳐져 넓어지지 않는지 검사한다. chat 8080은 업무 통신도 사용하므로 전체 업무 허용 목록과 함께 조율하고 기존 토큰 보호를 유지한다.
+- 9091은 observability 네임스페이스의 지정 Prometheus Pod만 허용한다. 기존 다른 ingress 허용 정책과 합쳐져 넓어지지 않는지 검사한다. chat 8080은 업무 통신도 사용하므로 전체 업무 허용 목록과 함께 조율하고 전용 수집 자격의 지원도 확인한다.
 
 ### kubelet·클러스터 상태
 
@@ -85,14 +87,14 @@ chat은 먼저 API의 단일 집계 대상을 수집한다. DB 기반 작업/AI 
 초기 규칙은 수집 실패 5분, Pod 재시작 증가, 메모리 limit 대비 working set 85% 지속 등을 검토한다. 임계값은 사용자 트래픽 실측 전의 초안이며 노이즈와 점검 시간 처리 규칙을 설치 후 조정한다. Prometheus 규칙 평가와 실제 수신 채널 전달은 별도 단계다.
 
 1. docs#44 네 가지 수정 반영 → 준혁님 검토·승인.
-2. auth#29·content#42 Ready for review → 준혁님 관측/내부 보호 검토 → 서비스 담당의 업무 API·기존 인증 규칙 유지 확인. 이 순서를 지킨다.
+2. auth#29·content#42 Ready for review → 준혁님 관측/내부 보호 검토 → 서비스 담당의 업무 API·기존 인증 규칙 유지 확인. 이 순서를 지킨다. 11/17 추가 요청인 전용 수집 토큰·정확한 거부 코드/지표 본문 미포함·관리 health 상세 비노출·비활성 프로필의 실제 포트 미개방 시험을 반영하고 새 CI 결과로 재검토한다.
 3. gitops 설치 PR: 버전·resources·PVC·RBAC·NetworkPolicy·대시보드·규칙·9091 연결. 승인 전 자동 설치를 켜지 않는다. 서비스 승인 이미지 digest 반영 후 앱 수집을 활성화한다.
 4. EC2 가동·접속은 준혁님, NetworkPolicy 허용/차단 시험은 규진님과 함께, 지표·화면 검증과 기록은 현우가 담당한다. 팀원 ReadOnlyAccess로 EC2를 켜거나 설치할 수 있다고 가정하지 않는다.
 5. local#18은 **Docker Compose 선택 구성**이며 kind 설치 manifest가 아니다. EC2 필수 경로가 아니므로 Draft 후순위로 유지한다.
 
 - [ ] 전 서비스 Pod의 CPU·메모리·재시작 그래프가 실제 데이터로 갱신됨(ops·recommend 포함)
 - [ ] auth·content JVM·chat 수집이 up=1, 서비스·Pod 식별 및 시계열 중복 없음
-- [ ] 토큰 없음/오류는 거절, 업무 경로로 9091 수집 불가, 허용되지 않은 Pod는 9091 차단
+- [ ] 토큰 없음/오류·업무 토큰의 지표 조회·수집 토큰의 업무 내부 API 호출은 거절, 업무 포트에서 지표 본문 없음, 허용되지 않은 Pod는 9091 차단
 - [ ] Prometheus의 노드·클러스터 조회는 최소 RBAC, kubelet TLS·인증 성공
 - [ ] 수집 중단을 0으로 위장하지 않고 재기동/교체를 구분
 - [ ] Grafana 인증 필요·외부 노출 없음·대시보드 Git 복원·PVC 보관 확인
@@ -102,7 +104,7 @@ SLO·Error Budget, 사용자 답변 최종 성공률/p95, 보안 알림, 큐 모
 
 ## 6. 기존 준비와 출처
 
-auth#29·content#42는 임의 업무/관리 포트 통합 테스트에서 내부 인증·heap/nonheap·기본 프로필 미노출·기존 probe/업무 인증을 검사했고 Draft 당시 CI test/bootJar가 성공했다. Ready 전환은 배포·화면 확인 성공과 다르다. 현재 검증 상태는 각 PR에서 확인한다.
+auth#29·content#42는 임의 업무/관리 포트 통합 테스트에서 수집 전용 인증·heap/nonheap·기본 프로필 미노출·기존 probe/업무 인증을 검사한다. 기존 CI 성공은 수정 전 결과이며, 토큰 분리·보강 시험을 반영한 새 커밋의 CI 결과는 각 PR에서 확인한다. Ready 전환과 코드 시험은 EC2 배포·화면 확인 성공과 다르다.
 
 규진님의 로컬 chat 체험판은 Grafana provisioning과 쿼리 구조의 참고 자료다. `host.docker.internal`, 익명 Viewer, 보관/자원 미설정은 EC2에 그대로 옮기지 않는다. 컨테이너 실행을 대신한 코드·설정 검토 기록과 실제 수집 성공 기록을 구분한다.
 
