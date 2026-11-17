@@ -19,7 +19,7 @@ class RagContractDocs(unittest.TestCase):
         schema = (ROOT / 'api/recommend-rag-v1_공통스키마.md').read_text()
         for value in ('conditionSources', 'effectiveConditions', 'overview', 'situations', 'tags', 'genres', 'runtime', 'cast', 'CLARIFY', 'OUT_OF_SCOPE'):
             self.assertIn(value, schema, 'AC-T1-CONTRACT-CONSISTENCY')
-        for expected in ('다섯 개뿐', '다른 이름은 허용하지 않는다', 'finalOverrides.excludeWatched=true', '합집합이1000개', '400 COMMON_INVALID_INPUT'):
+        for expected in ('다섯 개뿐', '다른 이름은 허용하지 않는다', 'finalOverrides.excludeWatched=true', '합집합이1000개', '400 COMMON_INVALID_INPUT', 'watchedContentIds', 'exclude_watched', '조회 실패'):
             self.assertIn(expected, schema, 'AC-REVIEW-CONTRACT-BOUNDARIES')
         self.assertTrue((ROOT / 'db/erd-v1.1/05_RAG_A안_검색확장_인계.md').is_file())
 

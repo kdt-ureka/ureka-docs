@@ -37,7 +37,8 @@ URL POST /internal/v1/recommendations는 유지한다. 새 contractVersion은 re
 | requestKind | CHAT 또는 GENRE. GENRE는 query=null이고 유효 genreIds 최소3; CHAT은 비어 있지 않은 NFC 문장 최대2000자 |
 | conditions/finalOverrides | 현재 공개 조건 필드와 동일 검증. 누락/빈배열/명시값을 보존. GENRE 선택 장르는 conditions.genreIds로 전달 |
 | previousInterpretation | null 또는 schemaVersion=interpretation-v1, intent, filters, semanticQuery, conditionSources, effectiveConditions를 가진 검증 상태. 최대32KiB UTF-8 JSON |
-| excludedContentIds | 중복 없는 UUID 최대1000. 직전 성공 추천 다음1회 제외 및 본 작품 제외는 chat 소유 데이터로 계산 |
+| excludedContentIds | 중복 없는 UUID. 직전 성공 추천 다음1회 제외 같은 확정 제외. 시청 이력이라는 사유만으로는 추가하지 않으며 시청 작품이라도 확정 제외 사유가 있으면 유지한다. watchedContentIds와 ID가 겹쳐도 되고 합집합으로 계산한다 |
+| watchedContentIds | 선택. chat 소유 시청 클릭 작품 ID(조건부 제외 후보). recommend가 최종 excludeWatched=true일 때만 적용. 두 목록의 합집합 최대1000, 전달 규칙은 [공통 스키마](../api/recommend-rag-v1_공통스키마.md) 2절 |
 | targetCount | 3 고정 |
 | preferences | 기존 genreIds/ottProviderIds/eraIds UUID 배열. 선택지 검증은 서비스 카탈로그 기준 |
 | 알 수 없는 필드/버전 | 400 COMMON_INVALID_INPUT. 응답 계약/의존성 오류는 502/503과 구분 |
@@ -98,3 +99,5 @@ recommend-rag-v1로 직접 전환한다. search-v2 병행·설정만 롤백·1�
 2026-11-16 박준우(AI) 결정·docs#48 리뷰 반영: 구현 담당 분리, recommend 전용 마감/예약 설정 정의, rag-v1 직접 전환·이미지 복귀, 공통 스키마와 content 미확정 중 진행 경계 명시.
 
 2026-11-16 나종원(AI) recommend 해석 단계 구현(ureka-recommend PR #36) 리뷰 반영: recommend → content 카탈로그 읽기 호출 관계 명시.
+
+2026-11-17 나종원(AI) docs#51 반영: 시청 제외 목록을 확정 제외(excludedContentIds)와 조건부 시청 목록(watchedContentIds)으로 분리, 해석 시청 제외 의도, 조회 실패·상한 규칙 명시.

@@ -5,14 +5,14 @@
 ## 1. 공통 타입
 
 - object는 명시된 속성만 허용한다(additionalProperties=false). JSON boolean과 정수/문자열을 강제 변환하지 않는다. 선택 필드는 생략 가능하며 nullable로 명시한 필드만 null 허용한다.
-- UUID는 하이픈 있는 소문자 canonical UUID 문자열. ID 배열은 중복 금지이며 각 배열 최대100개(제외작품 배열만1000개).
+- UUID는 하이픈 있는 소문자 canonical UUID 문자열. ID 배열은 중복 금지이며 각 배열 최대100개(제외작품 배열 excludedContentIds와 시청 작품 배열 watchedContentIds만 합집합 1000개, 2절).
 - nonempty string은 trim 후 빈 문자열 금지. query/semanticQuery는 NFC·최대2000자, reason/notice는 nonempty string이다. requestId는 `[A-Za-z0-9._:-]{1,128}`이며 X-Request-Id와 같아야 한다.
 - deadlineAt은 timezone 있는 ISO8601 문자열이며 **chat 예약시간을 뺀 recommend 마감**이다. 과거 마감은504, 형식 오류는400이다. 전체15초 마감 자체를 의미하지 않는다.
 - 입력오류는400 COMMON_INVALID_INPUT, 잘못된 recommend 응답은 chat에서502 AI_UPSTREAM_ERROR. 정상0건과 장애를 구분한다.
 
 ## 2. 요청
 
-아래 필드 모두 필수다. 조건 객체 안의 개별 속성은 선택이다.
+`watchedContentIds`를 제외한 아래 필드는 모두 필수다. `watchedContentIds`는 선택이며 생략하면 빈 배열과 같고 명시 null은 허용하지 않는다. 이 필드만 생략한 요청도 유효하다. 조건 객체 안의 개별 속성은 선택이다.
 
 | 필드 | 타입·허용값 |
 |---|---|
@@ -25,16 +25,44 @@
 | conditions | PublicConditions |
 | finalOverrides | PublicConditions |
 | previousInterpretation | Interpretation 또는 null |
-| excludedContentIds | UUID[], 최대1000 |
+| excludedContentIds | UUID[]; 이번 요청에서 제외가 **확정**된 작품(직전 성공 추천 등). 시청 이력이라는 사유만으로는 추가하지 않는다. 합집합 상한은 아래 절 |
+| watchedContentIds | UUID[]; **선택**, 생략하면 빈 배열과 같다. chat이 소유한 본인 시청 클릭 작품 ID(조건부 제외 후보). 합집합 상한은 아래 절 |
 | targetCount | 정수 literal 3 |
 
 PublicConditions의 허용 속성은 genreIds/situationIds/moodIds(UUID[]), minRuntimeMinutes/maxRuntimeMinutes(정수0~600), excludeWatched(boolean)뿐이다. 이 객체의 속성에 명시 null은 허용하지 않는다. 최소/최대가 둘 다 있으면 min<=max. 누락은 유지·빈배열은 해제다. GENRE는 conditions.genreIds에 유효한 장르 UUID3개 이상을 포함한다. 최소 개수는 카탈로그/중복 검증 이후 센다.
 
-### 확정된 시청 제외와 미확정 조건
+### 시청 제외와 시청 목록 전달
 
-`finalOverrides.excludeWatched=true`는 가장 높은 우선순위로 확정된 값이다. chat은 recommend 호출 전에 본인 actor의 시청 클릭 작품 ID를 직전 추천 제외 ID와 합쳐 중복 없이 excludedContentIds에 전달한다. actor ID/JWT/시청 시각은 전달하지 않는다. 조회 시간도 기존 마감 예산을 소모한다. 합집합이1000개를 넘으면 일부를 조용히 누락하거나 여러 검색으로 우회하지 않고400 COMMON_INVALID_INPUT으로 거절한다. 상한과 오류는 목록 전달 계약의 한계이며 사용량 환불 정책을 바꾸지 않는다.
+이 절의 필드 이름(`watchedContentIds`, 해석 내부 `exclude_watched`)은 이 문서 리뷰에서 확정한다.
 
-최종 수정값이 false이거나 없으면 화면·이전 조건의 true만 보고 시청 ID를 선제 제외하지 않는다. 현재 문장으로 조건이 뒤집힐 수 있기 때문이다. 현재 계약에서는 recommend의 effectiveConditions를 받아 chat 최종 카드에서 제외하므로 부족이 생길 수 있다. 해석 후 검색 전에 조건부 목록을 적용하는 방법, 개인정보 경계·목록 크기·D54 보충은 별도 docs 이슈에서 확정하며 새 필드를 임의로 추가하지 않는다.
+**두 목록의 의미**
+- `excludedContentIds`는 이번 요청에서 제외가 확정된 작품이다. 대표적으로 직전 성공 추천 작품이며, 사용자가 "본 것도 포함해줘"라고 해도 계속 제외한다.
+- `watchedContentIds`는 시청 이력 때문에 **조건부로** 제외할 작품이다. recommend가 조건을 합친 최종 `effectiveConditions.excludeWatched`가 true일 때만 적용하고, false이거나 없으면 이 목록은 무시한다. 새 chat부터 시청 ID는 `finalOverrides.excludeWatched=true`일 때도 `excludedContentIds`가 아니라 `watchedContentIds`로 전달한다(docs#50의 합쳐 보내기 규칙을 대체하며, 전환 중 호환은 아래 "적용 순서와 호환"을 따른다).
+- 적용하는 경우 recommend는 두 목록을 중복 없이 합쳐 최초 검색과 부족분 보충(D54)에 같은 목록으로 쓴다. 이미 선택한 작품의 중복 제거까지 이 목록으로 대신하지 않는다.
+- 두 목록은 **제외 사유**로 나눈다. 시청한 작품이라도 직전 추천 같은 독립적인 확정 제외 사유가 있으면 `excludedContentIds`에 유지한다. 두 목록 사이의 ID 중복은 허용하며 합집합으로 계산한다(각 배열 내부의 중복은 금지). 예: 직전 추천 작품 A가 시청 클릭 기록에도 있고 사용자가 "본 것도 포함해줘"라고 해서 최종 값이 false여도 A는 계속 제외한다.
+- actor ID/JWT/시청 시각은 전달하지 않는다. 작품 ID만 전달한다.
+
+**최종 값의 결정**
+- CHAT: 최종 수정 > 현재 문장 > 화면 선택 > 이전 해석 순서다. 해석 내부 출력 `exclude_watched`는 true(시청 제외 명시), false(포함 명시), null(현재 문장에서 언급 없음, 화면·이전 조건을 따름)이다. true/false이면 출처는 CURRENT_TEXT이고 최종 수정이 있으면 FINAL_OVERRIDE가 덮는다. `null`은 해석 내부에서만 쓰며 PublicConditions에 명시 null을 허용하는 규칙은 바뀌지 않는다. 공개 결과의 effectiveConditions.excludeWatched는 boolean이다.
+- GENRE: 해석과 현재 문장이 없으므로 최종 수정 > 화면 선택 순서의 값으로 정하고 이전 해석은 사용하지 않는다(이 규칙은 리뷰에서 확인한다). 내부 해석 필드를 요구하지 않는다.
+
+**chat의 전달 규칙**
+- `finalOverrides.excludeWatched=false`로 확정된 요청에서는 시청 목록 조회와 전달을 생략한다(watchedContentIds 생략 또는 빈 배열).
+- 그 밖의 요청은 문장으로 값이 바뀔 수 있으므로 recommend 호출 전에 본인 actor의 시청 목록을 조회해 전달한다. GENRE는 최종 값이 true일 때만 전달한다.
+- 시청 목록이 없는 것(빈 배열·생략)과 조회 실패는 다르다. 조회 실패나 마감 초과를 빈 목록으로 대체해 요청하지 않고, 기존 의존성 오류(503)·마감 오류(504)로 처리한다. 조회 시간도 기존 마감 예산을 소모한다. 사용량 환불 정책은 바꾸지 않는다.
+
+**상한과 오류**
+- 두 목록을 중복 제거한 합집합이1000개를 넘으면 일부를 조용히 누락하거나 여러 검색으로 우회하지 않고 400 COMMON_INVALID_INPUT으로 거절한다. 최근 일부만 보내지 않는다.
+- 검사는 chat이 전달하기 전에 계산하고, recommend도 요청 검증 때 같은 방식으로 검사한다. 따라서 전송 시점의 합집합이 상한을 넘으면 해석 결과가 false가 되었을 요청도 거절된다. 이 한계는 의도적으로 수용하며, 문제가 확인되면 별도 설계(예: 초과 표시)로 다룬다.
+
+**적용 순서와 호환**
+1. recommend가 새 필드 수용과 최종 조건에 따른 실제 제외 적용(필드 검증, 합집합 상한, 조건 병합, 최초 검색과 D54 제외)을 준비·검증한다.
+2. 그다음 chat이 시청 ID를 `watchedContentIds`로 옮겨 전송을 전환한다. 전환 중 구 chat이 `finalOverrides.excludeWatched=true`일 때 시청 ID를 합쳐 보내는 기존 `excludedContentIds` 요청은 확정 제외로 계속 처리한다.
+3. 지원하는 조합은 (구 chat, 새 recommend)와 (새 chat, 새 recommend)다. (새 chat, 구 recommend)는 구 recommend가 새 필드를 거절하므로 지원하지 않는다.
+4. 해석 프롬프트에 `exclude_watched`를 추가하는 변경은 새 프롬프트 버전과 재평가 뒤에 적용한다. 그 전까지 recommend는 문장으로 시청 제외를 바꾸지 않고 이전 해석 < 화면 선택 < 최종 수정 순서로만 적용한다.
+5. 검색이 구현되기 전에는 이 의미 적용 준비를 완료로 표시하지 않는다.
+
+**계약 시험에 포함할 사례**: 시청 제외 켜기·끄기·언급 없음과 우선순위, 시청 작품을 포함해도 직전 추천 작품은 계속 제외(교집합과 최종 false), 최초 검색과 D54 보충의 동일 제외 목록, 빈 목록·각 배열 내부 중복·합집합 999/1000/1001 경계, 조회 실패·마감 초과, 구/신 chat과 새 recommend 조합.
 
 ## 3. Interpretation
 
