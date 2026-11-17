@@ -8,7 +8,8 @@ Ureka(kdt-ureka) 서비스 전체가 함께 따르는 **공통 기준 문서**�
 |---|---|---|
 | 서비스 공통 기준 | **ureka-docs (여기)** | 요구사항, ERD, 서비스 간 계약, 아키텍처, 개발 규칙, 공통 가이드 |
 | 서비스 자체 문서 | 각 서비스 저장소 | 실행 방법(README), 코드에서 생성한 OpenAPI, DB migration |
-| 백로그·회의록·결정 요약 | Notion | 결정 요약은 여기 문서로 링크한다 |
+| 할 일·일정·진행 상태 | GitHub 이슈·프로젝트 | 저장소마다 이슈와 프로젝트가 있다. [사용 매뉴얼](guides/이슈와-프로젝트-관리.md) |
+| 회의록·결정 요약 | Notion | 결정 요약은 여기 문서로 링크한다 |
 | 화면 디자인 | Figma | 디자인 원본 |
 | 배포 설정 | `ureka-gitops` | Helm·Argo CD·Terraform. **PUBLIC 저장소라 설계 문서를 두지 않는다** |
 
@@ -43,7 +44,7 @@ Ureka(kdt-ureka) 서비스 전체가 함께 따르는 **공통 기준 문서**�
 | [api/](api/) | API 명세서, Validation 기준 | **v1.0 확정** (2026-11-05) |
 | [db/](db/) | ERD, 검색 함수 계약 | **v1.1** (v1.0 + AI팀 v0.0.21). v1.0·v0.0.19는 이력 |
 | [architecture/](architecture/) | MSA 구조, 기술 선정 | Phase 2 설계 + 기술선정 v1.0 |
-| [guides/](guides/) | 공통 가이드: [개발 시작](guides/dev-start.md), [Docker](guides/ai-docker-guide.md), 로컬 실행: [MSA와 ureka-local](guides/MSA와-ureka-local.md), [로컬 도커](guides/로컬-도커-실행.md), [완전 로컬](guides/완전-로컬-실행.md) | |
+| [guides/](guides/) | 공통 가이드: [이슈·프로젝트 관리](guides/이슈와-프로젝트-관리.md), [개발 시작](guides/dev-start.md), [Docker](guides/ai-docker-guide.md), 로컬 실행: [MSA와 ureka-local](guides/MSA와-ureka-local.md), [로컬 도커](guides/로컬-도커-실행.md), [완전 로컬](guides/완전-로컬-실행.md) | |
 | [conventions/](conventions/) | 브랜치·커밋·PR 규칙, 코딩 컨벤션 | 코딩 컨벤션 v1.0 (Kotlin 컨벤션은 아직 없음) |
 
 ## 변경 방법
