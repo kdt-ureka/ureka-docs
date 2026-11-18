@@ -222,6 +222,7 @@ docker compose down -v                        # 초기화 (DB 삭제)
 - 아직 main에 없는 브랜치를 확인하려면 그 브랜치를 다른 폴더에 clone하고 `AUTH_DIR`·`CHAT_DIR` 등 `*_DIR` 변수로 가리킵니다.
 - 호스트 포트가 겹치면 `docker/.env`에 `AUTH_PORT=18081`처럼 `*_PORT`로 바꿉니다.
 - **적재 작업(ureka-ingest)**: 항상 켜 두는 서비스가 아니라 `docker compose --profile ingest run --rm ingest`로 한 번 실행합니다(지금은 `check-config`만). 원본 데이터는 저장소 밖 폴더(기본 `kdt-ureka/ureka-ingest-data`, `.env`의 `INGEST_DATA_DIR`)를 읽기 전용으로 붙이고, 앱 계정과 다른 적재 전용 계정을 씁니다.
+- 실제 데이터로 ingest를 시험하기 전에 `INGEST_DATA_DIR`로 지정한 데이터 폴더 안에 빈 `output` 폴더를 만듭니다. 이 폴더가 없으면 읽기 전용 `/data` 아래에 `/data/output` 볼륨을 마운트하지 못해 컨테이너가 시작되지 않을 수 있습니다.
 
 ### 2.5 ureka-common — Kotlin 공통 라이브러리
 
