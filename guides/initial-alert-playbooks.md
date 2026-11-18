@@ -6,7 +6,7 @@
 
 ## 1. 사용 전제·책임
 
-- 기준은 docs#44 계획과 **미게시 gitops 설치 초안**의 `charts/ureka-observability/files/rules.yml`이다. 11/17 로컬 초안 커밋은 `5e63e2a`이며 GitHub PR은 아직 없다. 이름·쿼리는 승인·설치된 버전과 다시 대조한다. 아래 알림이 현재 공유 환경에서 발생 중이라고 가정하지 않는다.
+- 기준은 docs#44 계획과 GitOps `main`의 [`charts/ureka-observability/files/rules.yml`](https://github.com/kdt-ureka/ureka-gitops/blob/main/charts/ureka-observability/files/rules.yml)이다. 2026-11-18 확인 시 `main` HEAD는 [`95d0a0b`](https://github.com/kdt-ureka/ureka-gitops/commit/95d0a0b2f4c7ebdb31eea1c7c01662e03d9954de)였고, 이 파일의 3개 규칙(이름·쿼리·`for`·`severity`·`summary`)은 아래 표와 일치했다. 배포된 Prometheus가 이 커밋을 사용 중인지, 아래 알림이 현재 공유 환경에서 발생 중인지는 별도로 확인한다.
 - Prometheus 규칙 **평가**와 Discord 등으로의 **알림 전달**은 별개다. 첫 설치 초안에는 Alertmanager·수신 채널·ops 자동 등록이 없다. 규칙 화면에서 보이는 firing을 자동 전송 완료로 기록하지 않는다.
 - 담당: 현우는 지표·상황 기록·플레이북 정리, 준혁은 플랫폼·권한·공유 환경 변경 조율, 규진은 배포·복구·네트워크 차단 시험. 앱 원인 확인은 auth(규진), content(담당 AI팀), chat(박준우), recommend(나종원), ops(현우)와 함께 한다. 실제 호출·공지 담당과 수신 채널은 팀 협의 후 확정한다.
 - 아래 kubectl 명령은 **준혁님이 연결한 EC2의 CN 셸**에서만 실행하는 읽기 전용 예시다. 현우의 AWS ReadOnlyAccess만으로 EC2를 켜거나 셸·Kubernetes에 접근할 수 있다는 뜻이 아니다. 개인 Mac의 `gamehouse` 등 다른 context에서 실행하지 않는다.
@@ -18,7 +18,7 @@
 
 세 규칙은 초기 제안이며 실측 근거가 충분한 운영 임계값은 아니다. `for`는 매 평가마다 조건이 연속 유지되어야 하는 시간이고, 발생 시간을 소급해 보장하지 않는다.
 
-| 알림 | 설치 초안 조건 | 해석·핵심 한계 |
+| 알림 | GitOps main 조건 | 해석·핵심 한계 |
 |---|---|---|
 | `ScrapeTargetDown` | `up == 0`, 5분 유지 | 등록된 대상 수집 실패. 서비스 장애일 수도 있고 인증·TLS·정책·관측 자체 문제일 수도 있음. discovery에서 대상이 아예 사라지면 `up=0`이 남지 않아 탐지하지 못할 수 있음 |
 | `PodRestarted` | Pod별 `increase(kube_pod_container_status_restarts_total[15m])` 합계가 0보다 큼, 2분 유지 | 최근 15분 창의 컨테이너 재시작 증가. 증가값은 보간 때문에 소수일 수 있음. Pod 교체는 새 시계열이므로 이전 Pod 재시작과 같지 않음. 실제 원인이 OOM인지 별도 확인 |
@@ -143,7 +143,16 @@ kubectl --context default -n "$incident_namespace" get pod "$incident_pod" -o js
 - 공개 장애 공지가 필요하면 승인된 ops 관리자 절차로 별도 판단한다. 경보 firing만으로 `userNotice.active=true`를 자동 실행하지 않는다. 알림→ops 자동 연동은 미구현이다.
 - 복구 종료는 알림 해제뿐 아니라 대상 수·실제 지표·Pod 상태·사용자 영향 회복·원인/조치/잔여 위험을 확인한 뒤 기록한다. SLO 성공률·Error Budget 소모량을 이 세 알림만으로 계산하지 않는다.
 
-## 8. 장애 기록 양식
+## 8. PR #57와 GitOps main 대조 결과
+
+2026-11-18에 PR #57의 플레이북·정책 문서와 GitOps `main` HEAD `95d0a0b2f4c7ebdb31eea1c7c01662e03d9954de`의 [알림 규칙 원문](https://github.com/kdt-ureka/ureka-gitops/blob/main/charts/ureka-observability/files/rules.yml), [오프라인 규칙 시험](https://github.com/kdt-ureka/ureka-gitops/blob/main/tests/observability/rules-test.yml)을 다시 대조했다.
+
+- **규칙 조건의 차이: 없음.** `ScrapeTargetDown`, `PodRestarted`, `PodMemoryNearLimit`의 PromQL, `for` 기간(5분/2분/10분), `severity: warning`, 요약 문구가 모두 일치한다.
+- **문서 기준의 차이: 있음.** 기존 문서는 미게시 초안 커밋 `5e63e2a`를 기준으로 적고 있었으므로, 현재 공개된 GitOps `main`과 커밋 링크로 갱신했다.
+- GitOps `main`의 시험 파일은 여전히 수집 실패와 메모리 지속 시간 사례만 검사한다. `PodRestarted`, 경계값, 누락·0 분모, 대상 소실, 실제 전달 채널은 검증 범위에 포함되지 않는다.
+- 따라서 이 대조는 **GitOps 원문과 문서의 일치 확인**이며, EC2에 해당 커밋이 배포되었거나 Alertmanager/수신 채널이 동작한다는 증거는 아니다.
+
+## 9. 장애 기록 양식
 
 아래는 기록 틀이며 실제 사고나 완료된 대응 사례가 아니다.
 
@@ -159,7 +168,7 @@ kubectl --context default -n "$incident_namespace" get pod "$incident_pod" -o js
 
 API 키·내부 토큰·쿠키·개인 이메일·사용자 질문 원문을 증거에 넣지 않는다. 확인하지 못한 값·명령은 성공으로 채우지 않는다.
 
-## 9. 초안 검토·리허설 체크리스트
+## 10. 초안 검토·리허설 체크리스트
 
 - [ ] 준혁·규진: 배포된 alert/labels/이름·kubelet/앱 수집 보호 경로 대조
 - [ ] 팀: 수신 채널·대응/대리 담당·점검 처리·관찰 시간·임계값 협의
