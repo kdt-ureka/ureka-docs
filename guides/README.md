@@ -2,6 +2,7 @@
 
 | 문서 | 대상 |
 |---|---|
+| [이슈와-프로젝트-관리.md](이슈와-프로젝트-관리.md) | 팀원 전부. 이슈 등록, 라벨, 마일스톤(스프린트), 이슈 양식, 프로젝트 보기 |
 | [dev-start.md](dev-start.md) | 처음 개발을 시작하는 팀원. 저장소별 실행·검사 명령, 환경 변수·이미지 게시·배포 원칙, ureka-gitops 규칙 |
 | [ai-docker-guide.md](ai-docker-guide.md) | Docker를 처음 쓰는 팀원(Mac). 설치 → ureka-recommend·ureka-chat 실행 |
 
