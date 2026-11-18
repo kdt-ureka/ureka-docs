@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="332" viewBox="0 0 640 332" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif" font-size="15">
+<rect width="640" height="332" fill="#ffffff"/>
+<g stroke="#1a1a1a" stroke-width="1.5" fill="#f1f3f8">
+<rect x="180" y="16" width="440" height="44" rx="8"/>
+<rect x="180" y="80" width="440" height="44" rx="8"/>
+<rect x="180" y="144" width="440" height="44" rx="8" fill="#fdf6e8"/>
+<rect x="180" y="208" width="440" height="44" rx="8"/>
+<rect x="180" y="272" width="440" height="44" rx="8" fill="#e8f0ff" stroke="#3557d4" stroke-width="2.5"/>
+</g>
+<g fill="#555555" text-anchor="end" font-size="14">
+<text x="168" y="43">서비스 레포</text>
+<text x="168" y="107">서비스 레포 CI</text>
+<text x="168" y="171">gitops 레포</text>
+<text x="168" y="235">EC2 서버 안</text>
+<text x="168" y="299">EC2 서버 안</text>
+</g>
+<g fill="#1a1a1a" text-anchor="middle">
+<text x="400" y="43">1. auth 코드를 main에 머지</text>
+<text x="400" y="107">2. 이미지를 만들어 ECR(이미지 창고)에 올림</text>
+<text x="400" y="171">3. 사람이 PR로 auth 파일의 tag·digest를 고침</text>
+<text x="400" y="235">4. Argo CD가 gitops main을 읽음 (약 3분마다)</text>
+<text x="400" y="299">5. auth 파드가 새 이미지로 바뀜</text>
+</g>
+<g stroke="#1a1a1a" stroke-width="1.5">
+<line x1="400" y1="60" x2="400" y2="72"/>
+<line x1="400" y1="124" x2="400" y2="136"/>
+<line x1="400" y1="188" x2="400" y2="200"/>
+<line x1="400" y1="252" x2="400" y2="264"/>
+</g>
+<g fill="#1a1a1a">
+<path d="M394 72 L406 72 L400 80 Z"/>
+<path d="M394 136 L406 136 L400 144 Z"/>
+<path d="M394 200 L406 200 L400 208 Z"/>
+<path d="M394 264 L406 264 L400 272 Z"/>
+</g>
+</svg>
