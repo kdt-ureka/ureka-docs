@@ -2,13 +2,13 @@
 
 상태: **팀 검토 전 제안 / 2026-11-17 / 조현우 / docs#56·PR #57 후속**
 
-설치 초안의 세 알림을 왜 이 조건으로 시작하는지와 놓칠 수 있는 상황을 정리한다. 공유 환경에 적용하거나 수신 채널을 연결한 결과가 아니다. 임계값을 확정하지 않으며 실제 적용은 준혁·규진과 검토한 GitOps 변경으로 진행한다.
+GitOps `main`의 세 알림을 기준으로 왜 이 조건으로 시작하는지와 놓칠 수 있는 상황을 정리한다. 공유 환경에 적용하거나 수신 채널을 연결한 결과가 아니다. 임계값을 확정하지 않으며 실제 적용은 준혁·규진과 검토한 GitOps 변경으로 진행한다.
 
 ## 1. 근거를 구분한다
 
 | 구분 | 확인한 내용 | 이 자료로 확정할 수 없는 것 |
 |---|---|---|
-| 실제 코드 | 미게시 gitops 초안 `5e63e2a`의 `charts/ureka-observability/files/rules.yml`, 수집·평가 주기 30초 | EC2에 이 버전이 설치됐는지, 경보가 실제 전달되는지 |
+| 실제 코드 | GitOps `main` HEAD [`95d0a0b`](https://github.com/kdt-ureka/ureka-gitops/commit/95d0a0b2f4c7ebdb31eea1c7c01662e03d9954de)의 [`charts/ureka-observability/files/rules.yml`](https://github.com/kdt-ureka/ureka-gitops/blob/main/charts/ureka-observability/files/rules.yml), 수집·평가 주기 30초 | EC2에 이 버전이 설치됐는지, 경보가 실제 전달되는지 |
 | 팀원 실측 보고 | docs#44에 인용된 11/16 EC2 x86 평시 auth 355Mi·content 334Mi, 각각 limit 768Mi | 부하 최고치·GC/기동 최고치·메모리 누수 여부 |
 | 초기 설계 제안 | 수집 실패 5분, 재시작 15분 창/2분 지속, 메모리 85%/10분 지속 | SLO·응답 시간·서비스별 최적 임계값 |
 
@@ -102,7 +102,7 @@ sum by (namespace, pod) (
 
 ## 5. 검증 범위와 다음 확인표
 
-작성 시 규칙 원문·주기·기존 오프라인 시험 파일을 대조했다. 기존 `tests/observability/rules-test.yml`은 **수집 실패와 메모리 지속 시간 사례 2개**를 검사한다. 재시작·경계값·누락/0 분모·점검 억제까지 검증한 것으로 확대 해석하지 않는다. 이번 문서 작업에서 promtool이나 EC2 시험을 새로 실행하지 않았다.
+작성 시 GitOps `main` HEAD `95d0a0b2f4c7ebdb31eea1c7c01662e03d9954de`의 규칙 원문·주기·기존 오프라인 시험 파일을 대조했다. 규칙 조건은 PR #57의 기존 표와 차이가 없었다. GitOps `main`의 `tests/observability/rules-test.yml`은 **수집 실패와 메모리 지속 시간 사례 2개**를 검사한다. 재시작·경계값·누락/0 분모·점검 억제까지 검증한 것으로 확대 해석하지 않는다. 이번 문서 작업에서 promtool이나 EC2 시험을 새로 실행하지 않았다.
 
 | 확인할 사례 | 기대 결과·주의 | 상태 |
 |---|---|---|
