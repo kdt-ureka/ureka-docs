@@ -18,8 +18,9 @@
 <text x="455" y="70">auth 파드</text>
 </g>
 <text x="274" y="104" text-anchor="middle" font-size="14" fill="#b3361f">도착하기 전에 끊김</text>
-<text x="536" y="62" font-size="14" fill="#444444">응답 없음</text>
-<text x="536" y="82" font-weight="700" fill="#b3361f">시간 초과</text>
+<text x="530" y="58" font-weight="700" fill="#b3361f">시간 초과</text>
+<text x="530" y="78" font-size="14" fill="#444444">또는</text>
+<text x="530" y="98" font-weight="700" fill="#b3361f">연결 거부</text>
 
 <line x1="16" y1="122" x2="624" y2="122" stroke="#cccccc" stroke-width="1"/>
 

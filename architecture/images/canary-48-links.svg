@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="330" viewBox="0 0 640 330" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif" font-size="15">
+<defs>
+<marker id="a" markerWidth="7" markerHeight="7" viewBox="0 0 10 10" refX="8" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#1a1a1a"/></marker>
+</defs>
+<rect width="640" height="330" fill="#ffffff"/>
+
+<g stroke="#1a1a1a" stroke-width="1.5">
+<rect x="20" y="40" width="160" height="64" rx="8" fill="#e8f0ff"/>
+<rect x="240" y="40" width="160" height="64" rx="8" fill="#fdf6e8"/>
+<rect x="460" y="40" width="160" height="64" rx="8" fill="#f1f3f8"/>
+</g>
+<g fill="#1a1a1a" text-anchor="middle">
+<text x="100" y="66" font-weight="700">auth 새 버전 파드</text>
+<text x="100" y="88" font-size="14" fill="#555555">dev</text>
+<text x="320" y="66" font-weight="700">Prometheus</text>
+<text x="320" y="88" font-size="14" fill="#555555">observability (현우님)</text>
+<text x="540" y="66" font-weight="700">Argo Rollouts</text>
+<text x="540" y="88" font-size="14" fill="#555555">argo-rollouts</text>
+</g>
+
+<line x1="180" y1="72" x2="236" y2="72" stroke="#1a1a1a" stroke-width="1.5" marker-end="url(#a)"/>
+<line x1="460" y1="72" x2="404" y2="72" stroke="#1a1a1a" stroke-width="1.5" marker-end="url(#a)"/>
+
+<g fill="#1a1a1a" font-size="14">
+<text x="20" y="140" font-weight="700">① 숫자를 냄</text>
+<text x="20" y="160">요청 수·상태 코드.</text>
+<text x="20" y="180">Prometheus가 30초마다 가져감</text>
+<text x="20" y="214" font-weight="700">② 새·옛 표시</text>
+<text x="20" y="234">숫자에 "어느 버전 파드"인지</text>
+<text x="20" y="254">이름표를 같이 붙임</text>
+
+<text x="460" y="140" font-weight="700">③ 문</text>
+<text x="460" y="160">Prometheus 9090 포트에</text>
+<text x="460" y="180">Rollouts가 들어가게 허용</text>
+<text x="460" y="214" font-weight="700">④ 질문지</text>
+<text x="460" y="234">"새 버전 500 에러가</text>
+<text x="460" y="254">1% 넘으면 실패"</text>
+</g>
+
+<g font-size="14" text-anchor="middle">
+<text x="320" y="140" fill="#1a1a1a" font-weight="700">판정</text>
+<text x="320" y="162" fill="#1f7a4d">1% 미만 → 스스로 승격</text>
+<text x="320" y="184" fill="#b3361f">1% 이상 → 스스로 중단</text>
+</g>
+
+<text x="20" y="306" font-size="14" fill="#555555">넷 중 하나라도 없으면 Rollouts는 판단하지 못합니다.</text>
+</svg>
