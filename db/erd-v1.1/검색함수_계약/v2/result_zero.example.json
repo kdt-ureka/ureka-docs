@@ -1,0 +1,56 @@
+{
+  "contract_version": "rag-search-v2",
+  "status": "OK",
+  "relevance": [],
+  "famous": [],
+  "metadata": {
+    "result_count": {
+      "relevance": 0,
+      "famous": 0
+    },
+    "semantic_pool_size": 0,
+    "mapping_version": "EXAMPLE_MAPPING_NOT_SEED",
+    "policy_version": "rag-rerank-v2",
+    "embedding_profile": {
+      "model": "gemini-embedding-001",
+      "dimension": 1024,
+      "document_format": "title_text",
+      "query_task": "RETRIEVAL_QUERY",
+      "document_task": "RETRIEVAL_DOCUMENT"
+    },
+    "capabilities": {
+      "filters": [
+        "countries",
+        "episodes_max",
+        "episodes_min",
+        "excluded_content_ids",
+        "filter_groups",
+        "genres_all",
+        "genres_any",
+        "genres_none",
+        "kids_safe",
+        "languages",
+        "media",
+        "ott_provider_ids",
+        "people",
+        "rating_max",
+        "release_date_ranges",
+        "release_year_max",
+        "release_year_min",
+        "runtime_max",
+        "runtime_min",
+        "seasons_max",
+        "seasons_min"
+      ],
+      "applied_filters": [
+        "excluded_content_ids",
+        "genres_any",
+        "genres_none",
+        "media",
+        "ott_provider_ids",
+        "rating_max",
+        "runtime_max"
+      ]
+    }
+  }
+}
