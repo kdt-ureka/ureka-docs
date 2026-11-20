@@ -38,6 +38,7 @@ URL POST /internal/v1/recommendations는 유지한다. 새 contractVersion은 re
 | requestKind | CHAT 또는 GENRE. GENRE는 query=null이고 유효 genreIds 최소3; CHAT은 비어 있지 않은 NFC 문장 최대2000자 |
 | conditions/finalOverrides | 현재 공개 조건 필드와 동일 검증. 누락/빈배열/명시값을 보존. GENRE 선택 장르는 conditions.genreIds로 전달 |
 | previousInterpretation | null 또는 schemaVersion=interpretation-v1, intent, filters, semanticQuery, conditionSources, effectiveConditions를 가진 검증 상태. 최대32KiB UTF-8 JSON |
+| previousConditionNoticeCode | 선택. 이전 해석을 가져온 메시지가 같은 대화에서 가장 최근에 완료된 assistant 응답이면서 CONDITION_NOTICE일 때만 chat이 보내는 안내 코드(enum 4개). 생략 허용, 명시 null 불허. 규칙은 [공통 스키마](../api/recommend-rag-v1_공통스키마.md) 2절·5.1절 |
 | excludedContentIds | 중복 없는 UUID. 직전 성공 추천 다음1회 제외 같은 확정 제외. 시청 이력이라는 사유만으로는 추가하지 않으며 시청 작품이라도 확정 제외 사유가 있으면 유지한다. watchedContentIds와 ID가 겹쳐도 되고 합집합으로 계산한다 |
 | watchedContentIds | 선택. chat 소유 시청 클릭 작품 ID(조건부 제외 후보). recommend가 최종 excludeWatched=true일 때만 적용. 두 목록의 합집합 최대1000, 전달 규칙은 [공통 스키마](../api/recommend-rag-v1_공통스키마.md) 2절 |
 | targetCount | 3 고정 |
