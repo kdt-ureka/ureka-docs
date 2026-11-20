@@ -132,7 +132,7 @@ execution은 단계별 운영 계측을 위한 확장 metadata이며 추천 판�
 
 ## 5.1 미지원 조건 안내 (CONDITION_NOTICE)
 
-**적용 범위:** CHAT 요청에서 해석 intent가 recommend 또는 refine일 때 검색 직전에만 적용한다. CLARIFY·OUT_OF_SCOPE·title_search는 기존 분기를 먼저 따르며(title_search는 referenceTitles가 있어도 TITLE_SEARCH_UNAVAILABLE), 이 절의 판정을 하지 않는다.
+**적용 범위:** CHAT 요청에서 해석 intent가 recommend 또는 refine일 때 검색 직전에만 적용한다. CLARIFY·OUT_OF_SCOPE·title_search는 기존 분기를 먼저 따르며(title_search는 referenceTitles가 있어도 TITLE_SEARCH_UNAVAILABLE), 이 절의 판정을 하지 않는다. 직전 CONDITION_NOTICE를 이어가는 조건 변경 없는 응답(예: "응", "다른 3편 추천해 줘")은 이전 조건을 유지한 refine으로 본다.
 
 **처리 순서:** ① 조건 병합 → ② 기존 정책 적용(series/variety의 시간 조건 제거, SourceMap 정리, ignoredConditions 기록) → ③ 미지원 조건 판정 → ④ 해당하면 CONDITION_NOTICE로 종료, 아니면 검색한다. 조건을 임의로 빼고 검색하지 않는다.
 
@@ -145,14 +145,14 @@ execution은 단계별 운영 계측을 위한 확장 metadata이며 추천 판�
 | `EPISODE_TARGET_UNSUPPORTED` | 특정 회차 지정(scopeNote=episode) | 지금은 특정 회차를 골라 추천할 수 없어요. 시리즈나 예능 프로그램 단위로 다시 요청해 주세요. |
 | `TV_RUNTIME_UNSUPPORTED` | media=tv이고 시간 조건이 있음 | TV는 러닝타임을 확인할 수 없어요. 시간 조건을 빼고 다시 요청해 주세요. |
 
-- 한 요청에 여러 조건이 걸리면 하나만 안내한다. 우선순위는 특정 회차 > 기준 작품 > 제목 제외 > TV 시간 조건이다. 나머지 조건은 interpretation에 저장한다. 후속 요청의 조건 복원은 아래 이전 해석 복원 규칙을 따른다.
+- 한 요청에 여러 조건이 걸리면 하나만 안내한다. 우선순위는 특정 회차 > 기준 작품 > 제목 제외 > TV 시간 조건이다. 나머지 조건은 interpretation에 저장하고, 후속 요청의 조건 복원은 아래 이전 해석 복원 규칙을 따른다.
 - 모든 문구는 사용자가 조건을 바꿔 다시 요청하게 안내한다. 응답은 "응" 같은 짧은 동의를 기다리지 않으며, 짧은 동의로 시간 조건만 해제하는 흐름은 이 계약에 포함하지 않는다.
 - ignoredConditions에 항목이 있으면(예: series/variety의 시간 조건 제거) chat은 코드별 고정 문구 뒤에 적용된 정책 안내를 덧붙인다(정본 오케스트레이션 4절의 기존 안내 의무). notice 필수 검사("ignoredConditions가 있으면 notice 필수")는 CONDITION_NOTICE에는 적용하지 않고, RECOMMEND·CLARIFY의 검사는 그대로다.
-- **이전 해석 복원:** CONDITION_NOTICE의 해석은 원본 그대로 저장하고 복원 대상에 포함한다. 복원은 이전 해석을 이어받는 후속 요청에 적용하며, 현재 요청에서 조건을 수정·해제했다면 기존 우선순위를 따른다. 복원 시 어떤 조건을 안내했는지 알 수 있도록 CONDITION_NOTICE를 저장할 때 messageCode도 함께 보존·조회해야 한다(저장 위치는 구현 PR에서 정한다). 다음 요청을 위해 복원한 사본에서만 다음을 정리하며, 저장 원본은 바꾸지 않는다.
-  - 이 응답이 안내한 조건(`REFERENCE_TITLE_UNSUPPORTED`는 referenceTitles, `EXCLUDE_TITLE_UNSUPPORTED`는 excludeTitles, `EPISODE_TARGET_UNSUPPORTED`는 scopeNote=episode)과 대응하는 conditionSources를 제거한다. 이전 semanticQuery에 같은 제목·회차 요구가 섞여 있어도 새 요청의 조건으로 되살리지 않는다(방식은 구현 PR에서 정한다).
-  - 안내하지 않은 나머지 미지원 조건은 제거하지 않는다. 한 번에 하나만 안내하므로 남은 조건은 다음 요청에서 다시 판정해 안내한다. 조건을 조용히 없애지 않는다.
-  - 지원 조건과 직전 추천 작품의 제외 목록은 기존 규칙대로 유지한다. 사용자가 안내한 조건을 새 요청에서 다시 명시하면 다시 판정한다. 예를 들어 제목 제외 안내 뒤 사용자가 그 조건을 빼고 다시 요청했을 때 이전 excludeTitles가 복원되면 같은 안내가 반복되므로 복원하지 않는다.
-  - `TV_RUNTIME_UNSUPPORTED`: media=tv와 시간 조건은 복원하되, 사용자가 새 요청에서 시간 조건을 빼겠다고 명시하면 이전 시간 경계와 대응 conditionSources를 다시 쓰지 않는다. 짧은 동의("응")만으로는 시간 조건을 해제하지 않으며 같은 안내가 다시 나온다. 새 요청에서 시간을 다시 정하면 그 값으로 다시 판정한다. 현재 요청의 finalOverrides에 시간이 있으면 기존 우선순위대로 적용한다.
+- **이전 해석 복원:** CONDITION_NOTICE의 전체 해석과 messageCode를 저장하고, 이전 해석을 사용하는 후속 요청에서 복원한다(저장 위치는 구현 PR에서 정한다). 복원할 때 안내한 조건도 그대로 이어받으며, 사용자가 해제하라고 **명시한 조건만** 제거한다.
+  - **조건 변경이 없는 후속 요청**("다른 3편 추천해 줘", "응" 등)은 이전 조건을 유지한다. 미지원 조건이 남아 있으면 검색 전에 다시 안내한다. 사용자가 제외하려던 작품이 의사와 다르게 후보에 들어오는 일을 막기 위해서다.
+  - **사용자가 조건을 빼겠다고 명시한 경우**(예: "제목으로 제외하는 조건은 빼줘"), recommend가 조건을 병합할 때 **해당 조건과 대응하는 conditionSources만** 제거한 뒤 남은 조건을 다시 판정한다. 남은 미지원 조건이 있으면 다음 조건을 안내하고(우선순위는 위와 같다), 없으면 검색을 진행한다. 이전 semanticQuery에 남은 표현 때문에 해제한 조건이 되살아나지 않아야 한다(방식은 구현 PR에서 정한다).
+  - 지원 조건과 직전 추천 작품의 제외 목록은 기존 규칙대로 유지한다. 사용자가 해제한 조건을 새 요청에서 다시 명시하면 다시 판정한다.
+  - `TV_RUNTIME_UNSUPPORTED`의 시간 조건도 같은 규칙이다. media=tv와 시간 조건을 유지하고, 사용자가 시간 조건을 빼겠다고 명시하면 이전 시간 경계와 대응 conditionSources를 다시 쓰지 않는다. 짧은 동의("응")만으로는 해제하지 않으며 검색 없이 같은 안내를 다시 표시한다. 새 요청에서 시간을 다시 정하면 그 값으로 다시 판정하고, 현재 요청의 finalOverrides에 시간이 있으면 기존 우선순위대로 적용한다.
 - 안내 응답의 저장: 추천 객체는 만들지 않으며(cards=null) assistant 메시지·executionVersions·대화 완료는 저장한다. 새 SSE 이벤트는 추가하지 않는다. 직전에 비어 있지 않은 추천이 있었다면 그 제외 목록을 이 응답이 덮어쓰지 않는다.
 
 **경우별 응답**
@@ -172,7 +172,7 @@ execution은 단계별 운영 계측을 위한 확장 metadata이며 추천 판�
 
 ## 6. 예시와 검증 책임
 
-오케스트레이션의 축약 예시는 설명용이며 실제 응답은 위 필수 metadata까지 채워야 한다. chat/recommend의 계약 fixture에는 RECOMMEND0/1/3, CLARIFY, OUT_OF_SCOPE, 제목미지원, CONDITION_NOTICE(코드별 성공, 안내 → 해당 미지원 조건을 뺀 재요청 → 남은 미지원 조건이 없으면 검색 진행, 있으면 다음 조건을 안내(안내한 조건이 복원되지 않아 같은 안내가 반복되지 않음)과 지원 조건·직전 추천 제외 목록의 유지, 안내한 조건을 다시 명시하면 재판정, 제목이 filters와 semanticQuery에 동시에 있고 지원 조건이 남는 사례, 안내하지 않은 나머지 미지원 조건이 다음 요청에서 안내되는 사례, TV 시간 안내 → 시간만 명시적으로 뺀 재요청 → 검색 진행, 시간 재명시 → 재판정, "응"만으로는 해제되지 않으며 검색하지 않고 같은 TV 안내를 다시 표시, 조건 변경이 없는 후속 요청(예: "다른 3편 추천해 줘")에서 안내한 조건을 어떻게 다루는지(기대값은 이 PR 리뷰에서 정한다), 정책 기록과 notice=null 공존, 정책 기록 없음, 거절: 카드·shortage=true·검색 버전·필수 키 누락·허용되지 않은 intent·코드와 조건 불일치·다른 응답에 새 코드·새 응답에 M1/M3/M5), 대체false와 잘못된 null/enum/evidence/개수/상태버전을 모두 포함한다. 문서 수동 검사만으로 두 서비스 validator가 일치한다고 표시하지 않는다.
+오케스트레이션의 축약 예시는 설명용이며 실제 응답은 위 필수 metadata까지 채워야 한다. chat/recommend의 계약 fixture에는 RECOMMEND0/1/3, CLARIFY, OUT_OF_SCOPE, 제목미지원, CONDITION_NOTICE(코드별 성공, 조건 변경 없는 재요청("다른 3편 추천해 줘", "응")은 이전 조건을 유지하고 미지원 조건이 남아 있으면 검색을 호출하지 않고 CONDITION_NOTICE를 다시 표시(일반 CLARIFY 응답으로 처리하지 않음), 사용자가 안내한 조건을 명시적으로 해제한 뒤 남은 미지원 조건이 있으면 다음 조건 안내·없으면 검색 진행, 해제한 조건이 이전 semanticQuery 때문에 되살아나지 않음과 제목이 filters와 semanticQuery에 동시에 있고 지원 조건이 남는 사례, 해제한 조건을 다시 명시하면 재판정, 지원 조건·직전 추천 제외 목록의 유지, TV 시간 안내 → 시간만 명시적으로 뺀 재요청 → 검색 진행·시간 재명시 → 재판정·"응"만으로는 해제되지 않고 검색 없이 같은 안내, 정책 기록과 notice=null 공존, 정책 기록 없음, 거절: 카드·shortage=true·검색 버전·필수 키 누락·허용되지 않은 intent·코드와 조건 불일치·다른 응답에 새 코드·새 응답에 M1/M3/M5), 대체false와 잘못된 null/enum/evidence/개수/상태버전을 모두 포함한다. 문서 수동 검사만으로 두 서비스 validator가 일치한다고 표시하지 않는다.
 
 5.1절의 기존 응답 사례는 각각 기대 응답을 따로 검증한다: referenceTitles가 있는 title_search는 OUT_OF_SCOPE + TITLE_SEARCH_UNAVAILABLE(CONDITION_NOTICE가 아님), 인물 조건을 적용한 검색 0건은 RECOMMEND + [] + M1(M1 → 인물 재요청 안내 → 정책 안내 순서로 각 문구를 한 번씩 표시, 정책 안내가 없으면 앞의 둘만 표시. 예: "조건에 맞는 작품을 찾지 못했어요. 인물 이름이나 다른 조건을 바꿔 다시 요청해 보세요. 드라마·예능은 러닝타임 조건을 적용하지 못했어요.")이며 인물 조건 없는 0건과 구분한다.
 
