@@ -73,7 +73,13 @@ kubectl --context default -n "$incident_namespace" get events --field-selector "
 kubectl --context default -n "$incident_namespace" logs "$incident_pod" -c "$incident_container" --previous --tail=100 --timestamps
 ```
 
-`--previous`는 해당 Pod에 남은 직전 컨테이너 로그만 읽는다. 재시작이 없거나 Pod가 이미 삭제됐으면 조회할 수 없으며 실패 자체가 새 장애 원인은 아니다. kube-state-metrics 이벤트·이력과 이전 Pod의 보관된 시계열로 보완하고, 확보하지 못한 것은 미확보로 남긴다.
+`--previous`는 해당 Pod에 남은 직전 컨테이너 로그를 읽는다. 재시작이 없거나 Pod가 삭제된 경우 조회하지 못할 수 있다. 이 경우 아래 자료를 같은 시간대로 대조하고, 확보하지 못한 자료는 미확보로 기록한다.
+
+| 자료 | 확인할 내용 |
+|---|---|
+| Kubernetes Events | 위 `kubectl get events`로 스케줄링·이미지 가져오기·probe 실패 등 보존 기간 내 이벤트를 확인한다. |
+| Prometheus에 저장된 과거 시계열 | 사고 시각으로 시간 범위를 맞춰 이전 Pod의 준비 상태, 재시작 횟수, 마지막 종료 사유 등 실제로 수집된 kube-state-metrics 지표를 확인한다. |
+| 별도 보존 로그 | 로그 수집 시스템이나 사고 당시 별도로 저장한 로그가 있으면 같은 시간대의 애플리케이션·컨테이너 로그를 확인한다. |
 
 <a name="scrape-target-down"></a>
 
@@ -87,11 +93,13 @@ kubectl --context default -n "$incident_namespace" logs "$incident_pod" -c "$inc
 
 | 단서 | 먼저 확인할 것 | 협업 |
 |---|---|---|
-| 401·403 | 내부 토큰 파일 참조/Secret 준비 여부와 실제 수신 인증, kubelet SA의 최소 RBAC. 값을 출력하지 말고 존재·연결 상태만 확인 | 준혁 + 해당 서비스 담당 |
+| 401·403 | auth·content는 전용 수집 토큰의 Secret과 파일 참조를 확인한다. kubelet은 Prometheus 서비스 계정과 최소 RBAC를 확인한다. 토큰 값은 출력하지 않는다. | 준혁 + 해당 서비스 담당 |
 | x509/인증서 오류 | kubelet serving CA·주소/SAN·클러스터 인증 경로 | 준혁·규진. TLS 검증을 꺼서 해결하지 않음 |
 | timeout·connection refused | Pod Ready, DNS/포트, 프로세스 기동·NetworkPolicy 허용 주체·다른 정책 합집합 | 규진 + 서비스 담당 |
 | 404·예상 지표 없음 | auth/content 관측 승인 이미지와 프로필·9091, chat `/internal/v1/metrics`, 실제 endpoint 버전 | 서비스 담당 |
 | 대상 자체가 없음 | discovery 선택자·새 Pod 이름/포트·대상 수. 경보가 안 떠도 별도 조사 | 현우·규진 |
+
+auth·content 지표 수집에는 전용 `METRICS_SCRAPE_TOKEN`을 사용한다. 업무 API용 `INTERNAL_SERVICE_TOKEN`은 지표 수집에 재사용하지 않는다. Prometheus의 수집 토큰 참조와 서비스 쪽 설정이 연결됐는지 값 노출 없이 확인한다.
 
 ```sh
 kubectl --context default -n dev get pods -L app.kubernetes.io/name
@@ -199,9 +207,25 @@ API 키·내부 토큰·쿠키·개인 이메일·사용자 질문 원문을 증
 
 - **증상** — 로그인·검색 같은 DB 의존 흐름이 느려지거나 5xx가 발생한다. 여러 서비스에서 연결 타임아웃이나 연결 풀 대기 오류가 보이면 공통 시각을 기록한다.
 - **확인할 곳** — Grafana **Ureka 지연·비용**의 **auth·content 평균 응답 시간**과 **auth·content 5xx 비율**은 앱 지표가 수집될 때 영향 확인에 사용한다. AWS RDS 콘솔에서 인스턴스 상태와 이벤트를 확인하고, CloudWatch에서 DB 연결 수·CPU·여유 저장 공간을 확인한다. 앱 로그의 연결 오류를 같은 시간대로 대조한다. 기존 규칙과 #45 추가안에는 DB 전용 알림이 없다.
-- **원인 후보** — 예정된 RDS 중지·시작 또는 점검, DNS·네트워크 접근 문제, 자격 증명 불일치, 연결 풀 고갈, 오래 걸리는 쿼리·잠금, 자원 부족.
-- **조치** — 예정 작업인지 확인하고, DB 담당에게 오류 유형·시각·영향 서비스와 마스킹한 로그를 전달한다. 연결, 인증, DB 내부 부하 중 어느 범주인지 좁힌 뒤 담당자와 조치한다. RDS 재시작·설정 변경·SQL 조치는 담당 검토 후 진행한다.
-- **다시 확인** — RDS 상태와 연결 오류 추이를 확인하고, 영향이 있었던 로그인·검색을 실제로 시험한다. 응답 시간·5xx가 안정화됐는지 확인한다. 세부 기준은 준혁님 검토 후 보완한다.
+
+RDS PostgreSQL 인스턴스 1대에 논리 DB 4개가 있다.
+
+| 논리 DB | 사용하는 서비스 |
+|---|---|
+| `auth_db` | auth |
+| `content_db` | content, recommend 검색, ingest |
+| `chat_db` | chat API, worker |
+| `ops_db` | ops |
+
+**먼저 장애 범위를 구분한다.**
+
+1. 같은 시간대의 앱 오류를 서비스와 논리 DB별로 묶고, 다른 논리 DB를 사용하는 서비스의 연결 상태도 확인한다.
+2. 여러 논리 DB에서 동시에 타임아웃이 나면 공통 RDS 인스턴스나 네트워크를 우선 확인한다. RDS 상태·이벤트와 연결 수·CPU·여유 저장 공간을 함께 본다.
+3. 다른 논리 DB가 정상이고 한 DB나 계정에서만 오류가 나면 해당 서비스의 DB 이름, 접속 계정, Secret 참조, DB·스키마 권한을 확인한다. 같은 DB를 쓰는 서비스끼리도 오류 유형을 비교한다.
+
+- **원인 후보** — 공통 구간은 예정된 RDS 중지·점검, DNS·네트워크, 연결 한도와 자원 부족을 확인한다. 특정 DB나 서비스에 집중되면 DB 이름·자격 증명·권한, 연결 풀 고갈, 오래 걸리는 쿼리·잠금을 확인한다.
+- **조치** — DB 담당에게 오류 유형·시각·영향 서비스·논리 DB와 마스킹한 로그를 전달한다. RDS 재시작·설정 변경·SQL 조치는 담당 검토 후 진행한다.
+- **다시 확인** — RDS 상태와 연결 오류 추이를 확인하고 영향받은 서비스의 업무 흐름을 다시 시험한다. 공통 장애였다면 서로 다른 논리 DB를 사용하는 서비스에서도 회복을 확인한다. 응답 시간·5xx가 안정화됐는지 확인한다. 세부 기준은 준혁님 검토 후 보완한다.
 
 <a name="node-health"></a>
 
