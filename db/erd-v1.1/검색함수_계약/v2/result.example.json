@@ -1,0 +1,172 @@
+{
+  "contract_version": "rag-search-v2",
+  "status": "OK",
+  "relevance": [
+    {
+      "content_id": "00000000-0000-4000-8000-000000000007",
+      "content_key": "movie:101",
+      "slot": "relevance",
+      "media_type": "movie",
+      "tv_kind": null,
+      "title": "예시 작품 A",
+      "year": 2016,
+      "genres": [
+        "드라마",
+        "로맨스"
+      ],
+      "overview": "예시 줄거리. 실제 작품 정보가 아니다.",
+      "tags": [
+        "잔잔한"
+      ],
+      "situations": [
+        "비 오는 날"
+      ],
+      "runtime_minutes": 108,
+      "seasons": null,
+      "episodes": null,
+      "rating": "12",
+      "otts": [
+        "EXAMPLE_OTT"
+      ],
+      "cast": [
+        "예시 배우"
+      ],
+      "crew": "예시 감독",
+      "collection_id": null,
+      "original_language": "ko",
+      "vote_count": 320,
+      "score": 0.97,
+      "score_parts": {
+        "semantic": 1.0,
+        "popularity": 0.4,
+        "preference": 0.3
+      },
+      "filter_evidence": {
+        "media": "movie",
+        "genres_any": [
+          18
+        ],
+        "genres_none": [],
+        "runtime_max": 108,
+        "rating_max": "12",
+        "ott_provider_ids": [
+          "00000000-0000-4000-8000-000000000005"
+        ],
+        "excluded_content_ids": false
+      },
+      "document_id": "700",
+      "document_version": 1,
+      "embedding_id": "900",
+      "embedding_version": 1
+    }
+  ],
+  "famous": [
+    {
+      "content_id": "00000000-0000-4000-8000-000000000008",
+      "content_key": "movie:102",
+      "slot": "famous",
+      "media_type": "movie",
+      "tv_kind": null,
+      "title": "예시 작품 B",
+      "year": 2016,
+      "genres": [
+        "드라마",
+        "로맨스"
+      ],
+      "overview": "예시 줄거리. 실제 작품 정보가 아니다.",
+      "tags": [
+        "잔잔한"
+      ],
+      "situations": [
+        "비 오는 날"
+      ],
+      "runtime_minutes": 108,
+      "seasons": null,
+      "episodes": null,
+      "rating": "12",
+      "otts": [
+        "EXAMPLE_OTT"
+      ],
+      "cast": [
+        "예시 배우"
+      ],
+      "crew": "예시 감독",
+      "collection_id": null,
+      "original_language": "ko",
+      "vote_count": 15800,
+      "score": 0.06,
+      "score_parts": {
+        "semantic": 0.0,
+        "popularity": null,
+        "preference": 0.3
+      },
+      "filter_evidence": {
+        "media": "movie",
+        "genres_any": [
+          18
+        ],
+        "genres_none": [],
+        "runtime_max": 108,
+        "rating_max": "12",
+        "ott_provider_ids": [
+          "00000000-0000-4000-8000-000000000005"
+        ],
+        "excluded_content_ids": false
+      },
+      "document_id": "701",
+      "document_version": 1,
+      "embedding_id": "901",
+      "embedding_version": 1
+    }
+  ],
+  "metadata": {
+    "result_count": {
+      "relevance": 1,
+      "famous": 1
+    },
+    "semantic_pool_size": 2,
+    "mapping_version": "EXAMPLE_MAPPING_NOT_SEED",
+    "policy_version": "rag-rerank-v2",
+    "embedding_profile": {
+      "model": "gemini-embedding-001",
+      "dimension": 1024,
+      "document_format": "title_text",
+      "query_task": "RETRIEVAL_QUERY",
+      "document_task": "RETRIEVAL_DOCUMENT"
+    },
+    "capabilities": {
+      "filters": [
+        "countries",
+        "episodes_max",
+        "episodes_min",
+        "excluded_content_ids",
+        "filter_groups",
+        "genres_all",
+        "genres_any",
+        "genres_none",
+        "kids_safe",
+        "languages",
+        "media",
+        "ott_provider_ids",
+        "people",
+        "rating_max",
+        "release_date_ranges",
+        "release_year_max",
+        "release_year_min",
+        "runtime_max",
+        "runtime_min",
+        "seasons_max",
+        "seasons_min"
+      ],
+      "applied_filters": [
+        "excluded_content_ids",
+        "genres_any",
+        "genres_none",
+        "media",
+        "ott_provider_ids",
+        "rating_max",
+        "runtime_max"
+      ]
+    }
+  }
+}
