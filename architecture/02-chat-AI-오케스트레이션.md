@@ -53,6 +53,7 @@ URL POST /internal/v1/recommendations는 유지한다. 새 contractVersion은 re
 | RECOMMEND | 0~3개 배열 | 0건은 M1, 1~2편 shortage=true/notice, 3편 shortage=false. 후보 밖/중복 UUID·빈 이유·미지원 evidence 거절 |
 | CLARIFY | null | notice에 짧은 되묻기, 추가 자유 답변 AI 없음 |
 | OUT_OF_SCOPE | null | M3 고정 안내. TITLE_SEARCH_UNAVAILABLE은 별도 messageCode로 제목찾기 미지원 안내 |
+| CONDITION_NOTICE | null | 지원하지 않는 조건 안내(검색·선택·이유 생성 없음). 고정 문구는 chat이 messageCode로 조립. 규칙은 공통 스키마 5.1절 |
 | TITLE_SEARCH | 후속 예약 | 현재 capabilities에서는 미지원. 제목·별칭 검색 실제 구현은 후속이며 정상0건으로 위장하지 않음 |
 
 카드 위 replyText는 chat의 고정 문구 조립이며 추천 이유·부족 안내·되묻기는 recommend 소유다. M1=조건에 맞는 작품을 찾지 못했어요. M3=콘텐츠 추천을 찾아 드리는 일만 할 수 있어요. 어떤 기분이나 상황인지 알려주세요. M5=요청 조건에 가까운 작품이에요. 화면 칩용 선택지 계산이 준비되지 않았으면 suggestedGenres=[]이며 없는 선택지를 지어내지 않는다. 외부 카드/SSE schema를 바꾸지 않고 안내 텍스트로 제공한다.
@@ -61,7 +62,7 @@ metadata에 단계별 모델·프롬프트·시도 횟수·토큰/추정비용·
 
 ## 4. 검색 정책과 보충
 
-- hard filter는 검색 전 적용한다. is_adult=true는 항상 제외하고 19세 등급은 기본 포함한다. series/variety면 runtime 조건은 제거하고 안내 및 미적용 조건으로 기록한다. movie/tv 전체는 시간 조건을 유지한다. TV 회차/시즌 수 조건과 특정 회차 추천은 구분하며 후자는 지원하지 않는다.
+- hard filter는 검색 전 적용한다. is_adult=true는 항상 제외하고 19세 등급은 기본 포함한다. series/variety면 runtime 조건은 제거하고 안내 및 미적용 조건으로 기록한다. movie와 매체 미지정은 시간 조건을 유지한다(매체 미지정이면 러닝타임 정보가 없는 TV는 제외하고 그 사실을 안내한다). media=tv에 시간 조건이 있으면 검색 전에 CONDITION_NOTICE(TV_RUNTIME_UNSUPPORTED)로 안내한다(공통 스키마 5.1절). TV 회차/시즌 수 조건과 특정 회차 추천은 구분하며 후자는 지원하지 않는다.
 - 의미검색 상위100 후 점수=0.85×정규화 의미+0.15×정규화 log(1+vote_count)+0.20×취향. 취향=0.7×장르일치+0.3×시대일치. 해당 명시 질문 조건이 있으면 해당 취향 항목을 끄고 재정규화하지 않는다. 영화/TV 인지도는 따로 정규화한다. 정확한 정규화 모수·결측/동점 규칙은 검색 확장 인계에서 실제 채택 코드와 맞춰야 하며 미확정 구현을 운영정책으로 표시하지 않는다.
 - 관련도10/유명작5에서 관련도2+유명작1을 선택한다. 영화 유명작 ko 투표>=100/기타>=1000, TV ko>=20/기타>=200. 중복 UUID·영화 동일 collection 제외. 유명작이 질문에 맞지 않으면 관련도 후보로 대체한다. 별도 관련성2점 관문·순위 컷·판정AI 호출은 도입하지 않는다.
 - 채택 gen-v4.1 유지. gen-v4.2/v4.3은 미채택 실험. 추천은 제공된 작품 사실·근거만 사용하며 스포일러·제외 조건을 검증한다. 코드 schema 검사가 의미 충실도를 증명하지 않으므로 실제 평가를 별도 수행한다.

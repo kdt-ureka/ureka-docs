@@ -109,27 +109,66 @@ RecommendationItem은 contentId(UUID), reason(nonempty string), evidence(아래 
 
 아래10개 필드는 **모든 응답에서 반드시 존재**한다. interpretation은 해석 성공 결과를 뜻하며 해석 자체 실패는 성공 응답을 반환하지 않는다.
 
-| 필드 | RECOMMEND | CLARIFY | OUT_OF_SCOPE |
-|---|---|---|---|
-| contractVersion | literal recommend-rag-v1 | 동일 | 동일 |
-| responseType | literal RECOMMEND | literal CLARIFY | literal OUT_OF_SCOPE |
-| recommendations | item 배열0~3개, null 금지 | null | null |
-| notice | 0~2편 nonempty; 3편 null 또는 정책 안내 nonempty | nonempty 되묻기 | null (chat 고정안내) |
-| messageCode | 0편 M1; 1~3편 null 또는 안전대체 M5 | null | M3 또는 TITLE_SEARCH_UNAVAILABLE |
-| aiGenerated | boolean; 고정대체 이유 하나라도 있으면 false | true (해석AI 되묻기) | false |
-| shortage | item<3이면 true, 3이면 false | false | false |
-| suggestedGenres | UUID[]; 계산 안 됐으면 []; null 금지 | [] | [] |
-| interpretation | Interpretation, intent recommend/refine | Interpretation, intent clarify | Interpretation, intent out_of_scope 또는 title_search |
-| metadata | Metadata | Metadata | Metadata |
+| 필드 | RECOMMEND | CLARIFY | OUT_OF_SCOPE | CONDITION_NOTICE |
+|---|---|---|---|---|
+| contractVersion | literal recommend-rag-v1 | 동일 | 동일 | 동일 |
+| responseType | literal RECOMMEND | literal CLARIFY | literal OUT_OF_SCOPE | literal CONDITION_NOTICE |
+| recommendations | item 배열0~3개, null 금지 | null | null | null |
+| notice | 0~2편 nonempty; 3편 null 또는 정책 안내 nonempty | nonempty 되묻기 | null (chat 고정안내) | null (chat이 messageCode로 고정 문구 조립) |
+| messageCode | 0편 M1; 1~3편 null 또는 안전대체 M5 | null | M3 또는 TITLE_SEARCH_UNAVAILABLE | 5.1절의 코드 중 하나, 필수 |
+| aiGenerated | boolean; 고정대체 이유 하나라도 있으면 false | true (해석AI 되묻기) | false | false |
+| shortage | item<3이면 true, 3이면 false | false | false | false |
+| suggestedGenres | UUID[]; 계산 안 됐으면 []; null 금지 | [] | [] | [] |
+| interpretation | Interpretation, intent recommend/refine | Interpretation, intent clarify | Interpretation, intent out_of_scope 또는 title_search | Interpretation, intent recommend/refine. 조건 병합과 기존 정책 적용이 끝난 해석을 담고, 적용하지 않은 사유는 metadata.ignoredConditions에 둔다. 남아 있는 미지원 조건은 해석에 보존한다 |
+| metadata | Metadata | Metadata | Metadata | Metadata |
+
+CONDITION_NOTICE는 지원하지 않는 조건 때문에 검색·작품 선택·이유 생성 없이 안내로 끝낸 정상 응답이다(HTTP 200). 검색을 거친 0건(RECOMMEND 0편, M1)과 다르며, requestKind=GENRE에서는 나오지 않는다. 자세한 규칙은 5.1절이다.
 
 TITLE_SEARCH responseType은 후속 예약이며 현행 응답에는 허용하지 않는다. intent=title_search는 OUT_OF_SCOPE + TITLE_SEARCH_UNAVAILABLE로 구분하며 검색0건(M1)으로 바꾸지 않는다. 0편도 정상 검색을 거친 RECOMMEND이며 해석 실패와 다르다.
 
-Metadata는 resultCount(정수0~3, RECOMMEND item 수와 일치/그외0), promptVersions(object: interpret/generate/backfill 각 nonempty string 또는 null), modelVersion(nonempty string), mappingVersion/policyVersion(nonempty string 또는 null), embeddingProfile(object 또는 null), mock(boolean), execution(object), ignoredConditions(array)를 필수로 가진다. 실행하지 않은 단계의 promptVersions는 null. 검색하지 않은 CLARIFY/OUT_OF_SCOPE의 mapping/policy/profile은 null이다.
+Metadata는 resultCount(정수0~3, RECOMMEND item 수와 일치/그외0), promptVersions(object: interpret/generate/backfill 각 nonempty string 또는 null), modelVersion(nonempty string), mappingVersion/policyVersion(nonempty string 또는 null), embeddingProfile(object 또는 null), mock(boolean), execution(object), ignoredConditions(array)를 필수로 가진다. 실행하지 않은 단계의 promptVersions는 null. 검색하지 않은 CLARIFY/OUT_OF_SCOPE/CONDITION_NOTICE의 mapping/policy/profile은 null이며, CONDITION_NOTICE의 execution에는 실행한 interpret만 넣는다(실행하지 않은 단계를 null 값으로 넣지 않는다).
 
 execution은 단계별 운영 계측을 위한 확장 metadata이며 추천 판단 입력으로 재전달하지 않는다. 허용 단계 이름은 interpret/embedding/search/generate/backfill 다섯 개뿐이며 다른 이름은 허용하지 않는다. 재정렬·유명작 검색은 search에 포함한다. 새 단계 추가는 공통 계약 변경과 chat/recommend 검증기 동기화 후 적용한다. 각 단계의 attempts는0~4 정수, latencyMs는0 이상 수 또는 null, inputTokens/outputTokens/estimatedCostUsd는0 이상 수 또는 null이다. 응답·프롬프트 원문/키/계정ID는 담지 않는다. ignoredConditions의 각 항목은 {field: nonempty string, reason: literal TV_RUNTIME_UNAVAILABLE}이다. embeddingProfile은 기존 DB 검색 profile 계약과 일치해야 하며 임의의 {}를 준비 완료로 해석하지 않는다.
 
+## 5.1 미지원 조건 안내 (CONDITION_NOTICE)
+
+**적용 범위:** CHAT 요청에서 해석 intent가 recommend 또는 refine일 때 검색 직전에만 적용한다. CLARIFY·OUT_OF_SCOPE·title_search는 기존 분기를 먼저 따르며(title_search는 referenceTitles가 있어도 TITLE_SEARCH_UNAVAILABLE), 이 절의 판정을 하지 않는다.
+
+**처리 순서:** ① 조건 병합 → ② 기존 정책 적용(series/variety의 시간 조건 제거, SourceMap 정리, ignoredConditions 기록) → ③ 미지원 조건 판정 → ④ 해당하면 CONDITION_NOTICE로 종료, 아니면 검색한다. 조건을 임의로 빼고 검색하지 않는다.
+
+**코드와 고정 문구:** 문구는 chat이 messageCode로 조립한다. recommend는 notice 필드를 null로 보낸다.
+
+| messageCode | 언제 | 고정 문구 |
+|---|---|---|
+| `REFERENCE_TITLE_UNSUPPORTED` | 기준 작품(referenceTitles)이 최종 조건에 남음 | 지금은 특정 작품과 비슷한 작품을 찾기 어려워요. 대신 원하는 장르나 분위기를 알려 주세요. |
+| `EXCLUDE_TITLE_UNSUPPORTED` | 제목으로 지정한 제외 작품(excludeTitles)이 남음 | 지금은 작품 제목으로 제외할 수 없어요. 제목으로 제외하는 조건을 빼고 다시 요청해 주세요. |
+| `EPISODE_TARGET_UNSUPPORTED` | 특정 회차 지정(scopeNote=episode) | 지금은 특정 회차를 골라 추천할 수 없어요. 시리즈나 예능 프로그램 단위로 다시 요청해 주세요. |
+| `TV_RUNTIME_UNSUPPORTED` | media=tv이고 시간 조건이 있음 | TV는 러닝타임을 확인할 수 없어요. 시간 조건을 빼고 다시 요청해 주세요. |
+
+- 한 요청에 여러 조건이 걸리면 하나만 안내한다. 우선순위는 특정 회차 > 기준 작품 > 제목 제외 > TV 시간 조건이다. 나머지 조건은 interpretation에 보존하고 다음 요청에서 다시 검사한다.
+- 모든 문구는 사용자가 조건을 바꿔 다시 요청하게 안내한다. 응답은 "응" 같은 짧은 동의를 기다리지 않으며, 짧은 동의로 시간 조건만 해제하는 흐름은 이 계약에 포함하지 않는다.
+- ignoredConditions에 항목이 있으면(예: series/variety의 시간 조건 제거) chat은 코드별 고정 문구 뒤에 적용된 정책 안내를 덧붙인다(정본 오케스트레이션 4절의 기존 안내 의무). notice 필수 검사("ignoredConditions가 있으면 notice 필수")는 CONDITION_NOTICE에는 적용하지 않고, RECOMMEND·CLARIFY의 검사는 그대로다.
+- 다음 요청의 이전 해석 복원 대상에 CONDITION_NOTICE를 포함한다. 추천 객체는 만들지 않으며(cards=null) assistant 메시지·executionVersions·대화 완료는 저장한다. 새 SSE 이벤트는 추가하지 않는다. 직전에 비어 있지 않은 추천이 있었다면 그 제외 목록을 이 응답이 덮어쓰지 않는다.
+
+**경우별 응답**
+
+| 경우 | 응답 |
+|---|---|
+| 기준 작품·제목 제외·특정 회차 | CONDITION_NOTICE + 해당 코드 |
+| media=tv + 시간 조건 | CONDITION_NOTICE + TV_RUNTIME_UNSUPPORTED |
+| 매체 미지정 + 시간 조건 | 기존 RECOMMEND(영화 검색). TV는 러닝타임 정보가 없어 제외됐다는 notice를 붙인다. ignoredConditions를 TV 제외 사유로 쓰지 않는다 |
+| series/variety + 시간 조건 | 기존 RECOMMEND(시간 조건 제거, TV_RUNTIME_UNAVAILABLE 기록, notice) |
+| 인물 조건으로 실제 검색한 결과가 0편 | 기존 RECOMMEND + [] + M1. 인물 조건을 풀지 않는다. chat은 M1 문구 뒤에 notice를 한 번만 붙이며, notice는 인물 이름이나 다른 조건을 바꿔 다시 요청해 보라는 취지로 쓰고(원인을 단정하지 않고 M1 문구를 되풀이하지 않는다) 비워 두지 않는다 |
+| 지원 조건으로 검색한 결과 0편 | 기존 RECOMMEND + [] + M1 |
+| title_search | 기존 OUT_OF_SCOPE + TITLE_SEARCH_UNAVAILABLE |
+| DB가 UNSUPPORTED_FILTER 반환 | 정상 안내로 바꾸지 않는다. 안전망이며 어댑터와 DB의 계약 불일치로 기록한다. 서비스 오류 코드·HTTP는 별도로 정한다 |
+
+**적용 순서:** 공통 스키마 합의 → chat이 기존·신규 응답을 모두 받도록 배포(검증·저장·복원) → 구버전 소비자가 더는 없음을 확인 → recommend가 신규 응답 생성을 켠다. 롤백은 recommend 생성을 끈 뒤 chat을 되돌린다.
+
 ## 6. 예시와 검증 책임
 
-오케스트레이션의 축약 예시는 설명용이며 실제 응답은 위 필수 metadata까지 채워야 한다. chat/recommend의 계약 fixture에는 RECOMMEND0/1/3, CLARIFY, OUT_OF_SCOPE, 제목미지원, 대체false와 잘못된 null/enum/evidence/개수/상태버전을 모두 포함한다. 문서 수동 검사만으로 두 서비스 validator가 일치한다고 표시하지 않는다.
+오케스트레이션의 축약 예시는 설명용이며 실제 응답은 위 필수 metadata까지 채워야 한다. chat/recommend의 계약 fixture에는 RECOMMEND0/1/3, CLARIFY, OUT_OF_SCOPE, 제목미지원, CONDITION_NOTICE(코드별 성공, 정책 기록과 notice=null 공존, 정책 기록 없음, 거절: 카드·shortage=true·검색 버전·필수 키 누락·허용되지 않은 intent·코드와 조건 불일치·다른 응답에 새 코드·새 응답에 M1/M3/M5), 대체false와 잘못된 null/enum/evidence/개수/상태버전을 모두 포함한다. 문서 수동 검사만으로 두 서비스 validator가 일치한다고 표시하지 않는다.
+
+5.1절의 기존 응답 사례는 각각 기대 응답을 따로 검증한다: referenceTitles가 있는 title_search는 OUT_OF_SCOPE + TITLE_SEARCH_UNAVAILABLE(CONDITION_NOTICE가 아님), 인물 조건을 적용한 검색 0건은 RECOMMEND + [] + M1(M1을 한 번 표시하고 notice·정책 안내를 보존)이며 인물 조건 없는 0건과 구분한다.
 
 content backend의 필터·후보·정규화 상세는 [검색확장 인계](../db/erd-v1.1/05_RAG_A안_검색확장_인계.md)의 외부 의존성이며 이 HTTP 스키마로 content 구현 수락을 대신하지 않는다.
