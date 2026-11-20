@@ -369,7 +369,7 @@
                 "type": "number"
               },
               "popularity": {
-                "type": "number"
+                "type": "null"
               },
               "preference": {
                 "type": "number"
