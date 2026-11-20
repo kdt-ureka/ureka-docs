@@ -20,11 +20,13 @@
         },
         "mapping_version": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 100
         },
         "policy_version": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 100
         },
         "embedding_profile": {
           "type": "object",
@@ -69,7 +71,8 @@
                   "type": "string",
                   "format": "uuid"
                 },
-                "uniqueItems": true
+                "uniqueItems": true,
+                "maxItems": 100
               },
               "media_types": {
                 "type": "array",
@@ -88,7 +91,8 @@
                   "type": "integer",
                   "minimum": 1
                 },
-                "uniqueItems": true
+                "uniqueItems": true,
+                "maxItems": 50
               },
               "any_genre_ids": {
                 "type": "array",
@@ -97,7 +101,8 @@
                   "minimum": 1
                 },
                 "minItems": 1,
-                "uniqueItems": true
+                "uniqueItems": true,
+                "maxItems": 50
               }
             },
             "required": [
@@ -108,7 +113,8 @@
               "any_genre_ids"
             ],
             "additionalProperties": false
-          }
+          },
+          "maxItems": 20
         },
         "filters": {
           "type": "object",
