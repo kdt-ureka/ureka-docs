@@ -46,7 +46,7 @@
     },
     "region": "KR",
     "offer_type": "flatrate",
-    "relevance_limit": 10,
+    "relevance_limit": 1,
     "famous_limit": 5
   }
 }

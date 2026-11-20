@@ -94,9 +94,9 @@
       "collection_id": null,
       "original_language": "ko",
       "vote_count": 15800,
-      "score": 0.86,
+      "score": 0.06,
       "score_parts": {
-        "semantic": 0.8,
+        "semantic": 0.0,
         "popularity": null,
         "preference": 0.3
       },
