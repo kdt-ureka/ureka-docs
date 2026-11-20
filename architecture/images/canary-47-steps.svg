@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif" font-size="15">
+<defs>
+<marker id="a" markerWidth="7" markerHeight="7" viewBox="0 0 10 10" refX="8" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#1a1a1a"/></marker>
+</defs>
+<rect width="640" height="360" fill="#ffffff"/>
+
+<!-- row 1: now -->
+<text x="20" y="44" font-weight="700" fill="#1a1a1a">① 지금</text>
+<g stroke="#1a1a1a" stroke-width="1.5">
+<rect x="250" y="20" width="70" height="40" rx="8" fill="#f1f1f1"/>
+<rect x="330" y="20" width="70" height="40" rx="8" fill="#f1f1f1"/>
+</g>
+<g fill="#1a1a1a" text-anchor="middle"><text x="285" y="45">옛</text><text x="365" y="45">옛</text></g>
+<text x="420" y="45" font-size="14" fill="#555555">auth 파드 2개</text>
+
+<line x1="325" y1="64" x2="325" y2="96" stroke="#1a1a1a" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="340" y="86" font-size="14" fill="#444444">tag·digest를 새 버전으로 바꾸는 PR 병합</text>
+
+<!-- row 2: 50% pause -->
+<text x="20" y="128" font-weight="700" fill="#1a1a1a">② 50%에서 멈춤</text>
+<g stroke="#1a1a1a" stroke-width="1.5">
+<rect x="250" y="104" width="70" height="40" rx="8" fill="#f1f1f1"/>
+<rect x="330" y="104" width="70" height="40" rx="8" fill="#e8f0ff" stroke="#3557d4" stroke-width="2.5"/>
+</g>
+<g fill="#1a1a1a" text-anchor="middle"><text x="285" y="129">옛</text><text x="365" y="129" font-weight="700">새</text></g>
+<text x="420" y="122" font-size="14" fill="#555555">Rollouts가 1개만 바꾸고</text>
+<text x="420" y="140" font-size="14" fill="#555555">사람을 기다림</text>
+
+<!-- branches -->
+<path d="M300 148 L170 196" fill="none" stroke="#1f7a4d" stroke-width="2" marker-end="url(#a)"/>
+<path d="M350 148 L480 196" fill="none" stroke="#b3361f" stroke-width="2" marker-end="url(#a)"/>
+<text x="130" y="172" font-size="14" fill="#1f7a4d" font-weight="700">괜찮으면 [승격]</text>
+<text x="420" y="172" font-size="14" fill="#b3361f" font-weight="700">이상하면 [중단]</text>
+
+<!-- row 3 left: promote -->
+<g stroke="#1a1a1a" stroke-width="1.5">
+<rect x="80" y="204" width="70" height="40" rx="8" fill="#e8f0ff"/>
+<rect x="160" y="204" width="70" height="40" rx="8" fill="#e8f0ff"/>
+</g>
+<g fill="#1a1a1a" text-anchor="middle"><text x="115" y="229">새</text><text x="195" y="229">새</text></g>
+<text x="155" y="270" text-anchor="middle" font-size="14" fill="#1f7a4d">③ 100% 새 버전. 끝</text>
+
+<!-- row 3 right: abort -->
+<g stroke="#1a1a1a" stroke-width="1.5">
+<rect x="410" y="204" width="70" height="40" rx="8" fill="#f1f1f1"/>
+<rect x="490" y="204" width="70" height="40" rx="8" fill="#f1f1f1"/>
+</g>
+<g fill="#1a1a1a" text-anchor="middle"><text x="445" y="229">옛</text><text x="525" y="229">옛</text></g>
+<text x="485" y="270" text-anchor="middle" font-size="14" fill="#b3361f">③ 옛 버전 2개로 돌아감</text>
+<text x="485" y="290" text-anchor="middle" font-size="14" fill="#444444">그다음 Git의 tag·digest도</text>
+<text x="485" y="308" text-anchor="middle" font-size="14" fill="#444444">옛 값으로 되돌리는 PR</text>
+
+<text x="20" y="344" font-size="14" fill="#555555">사람은 버튼만 누릅니다. 파드를 바꾸는 일은 Rollouts가 합니다.</text>
+</svg>

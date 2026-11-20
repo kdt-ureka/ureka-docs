@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="450" viewBox="0 0 640 450" font-family="system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif" font-size="15">
+<rect width="640" height="450" fill="#ffffff"/>
+
+<!-- A -->
+<text x="16" y="26" font-size="16" font-weight="700" fill="#1f7a4d">A. 파드 수로 나눔 (지금 쓰는 방식)</text>
+<g stroke="#1a1a1a" stroke-width="1.5">
+<rect x="16" y="42" width="104" height="50" rx="8" fill="#ffffff"/>
+<rect x="148" y="42" width="210" height="50" rx="8" fill="#fdf6e8"/>
+<rect x="388" y="42" width="108" height="50" rx="8" fill="#e8f0ff" stroke="#3557d4" stroke-width="3"/>
+<rect x="508" y="42" width="108" height="50" rx="8" fill="#f1f1f1"/>
+<line x1="120" y1="67" x2="140" y2="67"/>
+<line x1="358" y1="67" x2="380" y2="67"/>
+</g>
+<g fill="#1a1a1a">
+<path d="M140 61 L140 73 L148 67 Z"/>
+<path d="M380 61 L380 73 L388 67 Z"/>
+</g>
+<g fill="#1a1a1a" text-anchor="middle">
+<text x="68" y="72">요청 100개</text>
+<text x="253" y="63">Service ureka-auth</text>
+<text x="253" y="82" font-size="14">파드에 고르게 나눔</text>
+<text x="442" y="63" fill="#3557d4" font-weight="600">새 버전</text>
+<text x="442" y="82" font-size="14">50개</text>
+<text x="562" y="63">옛 버전</text>
+<text x="562" y="82" font-size="14">50개</text>
+</g>
+<g fill="#444444" font-size="14">
+<text x="16" y="114">새 버전 파드 개수가 곧 비율. 2개 중 1개면 약 50%</text>
+<text x="16" y="133">Argo Rollouts만 설치하면 됨. 대신 파드 2개면 50% 한 단계뿐</text>
+</g>
+<line x1="16" y1="148" x2="624" y2="148" stroke="#cccccc" stroke-width="1"/>
+
+<!-- B -->
+<text x="16" y="176" font-size="16" font-weight="700" fill="#1a1a1a">B. 입구 규칙으로 나눔</text>
+<g stroke="#1a1a1a" stroke-width="1.5">
+<rect x="16" y="192" width="104" height="50" rx="8" fill="#ffffff"/>
+<rect x="148" y="192" width="210" height="50" rx="8" fill="#fdf6e8"/>
+<rect x="388" y="192" width="108" height="50" rx="8" fill="#e8f0ff" stroke="#3557d4" stroke-width="3"/>
+<rect x="508" y="192" width="108" height="50" rx="8" fill="#f1f1f1"/>
+<line x1="120" y1="217" x2="140" y2="217"/>
+<line x1="358" y1="217" x2="380" y2="217"/>
+</g>
+<g fill="#1a1a1a">
+<path d="M140 211 L140 223 L148 217 Z"/>
+<path d="M380 211 L380 223 L388 217 Z"/>
+</g>
+<g fill="#1a1a1a" text-anchor="middle">
+<text x="68" y="222">요청 100개</text>
+<text x="253" y="213">입구 (Traefik·ALB)</text>
+<text x="253" y="232" font-size="14">규칙: 새 10%, 옛 90%</text>
+<text x="442" y="213" fill="#3557d4" font-weight="600">새 버전</text>
+<text x="442" y="232" font-size="14">10개</text>
+<text x="562" y="213">옛 버전</text>
+<text x="562" y="232" font-size="14">90개</text>
+</g>
+<g fill="#444444" font-size="14">
+<text x="16" y="264">입구 규칙에 % 숫자를 적음. 10%든 1%든 가능</text>
+<text x="16" y="283">auth용 입구 규칙과 Service 2개를 새로 만들어야 함 (EC2, EKS 따로)</text>
+</g>
+<line x1="16" y1="298" x2="624" y2="298" stroke="#cccccc" stroke-width="1"/>
+
+<!-- C -->
+<text x="16" y="326" font-size="16" font-weight="700" fill="#1a1a1a">C. 사이드카(Istio)로 나눔</text>
+<g stroke="#1a1a1a" stroke-width="1.5">
+<rect x="16" y="342" width="104" height="50" rx="8" fill="#ffffff"/>
+<rect x="148" y="342" width="210" height="50" rx="8" fill="#fdf6e8"/>
+<rect x="388" y="342" width="108" height="50" rx="8" fill="#e8f0ff" stroke="#3557d4" stroke-width="3"/>
+<rect x="508" y="342" width="108" height="50" rx="8" fill="#f1f1f1"/>
+<line x1="120" y1="367" x2="140" y2="367"/>
+<line x1="358" y1="367" x2="380" y2="367"/>
+</g>
+<g fill="#1a1a1a">
+<path d="M140 361 L140 373 L148 367 Z"/>
+<path d="M380 361 L380 373 L388 367 Z"/>
+</g>
+<g fill="#1a1a1a" text-anchor="middle">
+<text x="68" y="372">요청 100개</text>
+<text x="253" y="363">파드 옆 프록시 (Istio)</text>
+<text x="253" y="382" font-size="14">규칙: 새 10%, 옛 90%</text>
+<text x="442" y="363" fill="#3557d4" font-weight="600">새 버전</text>
+<text x="442" y="382" font-size="14">10개</text>
+<text x="562" y="363">옛 버전</text>
+<text x="562" y="382" font-size="14">90개</text>
+</g>
+<g fill="#444444" font-size="14">
+<text x="16" y="414">파드마다 붙은 프록시가 % 숫자대로 나눔. 가장 정밀함</text>
+<text x="16" y="433">서비스 메시 전체를 설치·운영해야 함. 메모리도 더 듦</text>
+</g>
+</svg>
