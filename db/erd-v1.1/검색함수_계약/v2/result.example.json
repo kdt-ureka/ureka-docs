@@ -11,8 +11,8 @@
       "title": "예시 작품 A",
       "year": 2016,
       "genres": [
-        "드라마",
-        "로맨스"
+        "Drama",
+        "Romance"
       ],
       "overview": "예시 줄거리. 실제 작품 정보가 아니다.",
       "tags": [
@@ -70,8 +70,8 @@
       "title": "예시 작품 B",
       "year": 2016,
       "genres": [
-        "드라마",
-        "로맨스"
+        "Drama",
+        "Romance"
       ],
       "overview": "예시 줄거리. 실제 작품 정보가 아니다.",
       "tags": [

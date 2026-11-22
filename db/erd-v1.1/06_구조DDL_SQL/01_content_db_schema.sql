@@ -429,23 +429,40 @@ CREATE TABLE rag.rerank_policies (
     cosine_transform TEXT DEFAULT 'shift_scale_v1' NOT NULL,
     semantic_weight NUMERIC(5,4) NOT NULL,
     quality_weight NUMERIC(5,4) NOT NULL,
-    vote_count_cap INTEGER NOT NULL,
+    vote_count_cap INTEGER,
+    preference_weight NUMERIC(5,4),
+    preference_genre_weight NUMERIC(5,4),
+    preference_era_weight NUMERIC(5,4),
     is_active BOOLEAN DEFAULT false NOT NULL,
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     description TEXT,
     PRIMARY KEY (policy_version),
     CHECK (char_length(btrim(policy_version)) > 0),
-    CHECK (cosine_transform='shift_scale_v1'),
+    CHECK (cosine_transform IN ('shift_scale_v1', 'minmax_pool_v1')),
     CHECK (semantic_weight BETWEEN 0 AND 1 AND quality_weight BETWEEN 0 AND 1),
     CHECK (semantic_weight + quality_weight = 1.0000),
     CHECK (vote_count_cap > 0),
-    CHECK (description IS NULL OR char_length(btrim(description)) > 0)
+    CHECK (description IS NULL OR char_length(btrim(description)) > 0),
+    CHECK (
+        (cosine_transform = 'shift_scale_v1'
+            AND vote_count_cap IS NOT NULL
+            AND preference_weight IS NULL AND preference_genre_weight IS NULL AND preference_era_weight IS NULL)
+        OR
+        (cosine_transform = 'minmax_pool_v1'
+            AND vote_count_cap IS NULL
+            AND preference_weight IS NOT NULL AND preference_weight BETWEEN 0 AND 1
+            AND preference_genre_weight IS NOT NULL AND preference_genre_weight BETWEEN 0 AND 1
+            AND preference_era_weight IS NOT NULL AND preference_era_weight BETWEEN 0 AND 1)
+    )
 );
 COMMENT ON COLUMN rag.rerank_policies.policy_version IS ' / v2.1 계승';
-COMMENT ON COLUMN rag.rerank_policies.cosine_transform IS ' / v2.1 계승';
-COMMENT ON COLUMN rag.rerank_policies.semantic_weight IS '문서v1은0.8500 / v2.1 계승';
-COMMENT ON COLUMN rag.rerank_policies.quality_weight IS '문서v1은0.1500 / v2.1 계승';
-COMMENT ON COLUMN rag.rerank_policies.vote_count_cap IS '문서v1은10000 / v2.1 계승';
+COMMENT ON COLUMN rag.rerank_policies.cosine_transform IS '정책이 쓰는 식. shift_scale_v1은 v1의 식(1 - distance / 2), minmax_pool_v1은 v2의 식(후보 풀 안에서 최솟값·최댓값 정규화) / v2.1 계승; 허용 값 추가는 ureka-content V19 (검색 함수 v2)';
+COMMENT ON COLUMN rag.rerank_policies.semantic_weight IS '의미 항의 가중치. rag-rerank-v1과 rag-rerank-v2 모두 0.8500 / v2.1 계승';
+COMMENT ON COLUMN rag.rerank_policies.quality_weight IS 'shift_scale_v1에서는 평점·투표 수 항의 가중치, minmax_pool_v1에서는 정규화 log(1 + vote_count) 항의 가중치. rag-rerank-v1과 rag-rerank-v2 모두 0.1500 / v2.1 계승';
+COMMENT ON COLUMN rag.rerank_policies.vote_count_cap IS 'shift_scale_v1에서만 쓴다. rag-rerank-v1은 10000. minmax_pool_v1에서는 NULL / v2.1 계승; NULL 허용은 ureka-content V19 (검색 함수 v2)';
+COMMENT ON COLUMN rag.rerank_policies.preference_weight IS 'minmax_pool_v1에서만 쓴다. 취향 항의 가중치. rag-rerank-v2는 0.2000 / ureka-content V19 (검색 함수 v2)';
+COMMENT ON COLUMN rag.rerank_policies.preference_genre_weight IS 'minmax_pool_v1에서만 쓴다. 취향 안에서 장르 일치의 비율. rag-rerank-v2는 0.7000 / ureka-content V19 (검색 함수 v2)';
+COMMENT ON COLUMN rag.rerank_policies.preference_era_weight IS 'minmax_pool_v1에서만 쓴다. 취향 안에서 시대 일치의 비율. rag-rerank-v2는 0.3000 / ureka-content V19 (검색 함수 v2)';
 COMMENT ON COLUMN rag.rerank_policies.is_active IS ' / v2.1 계승';
 COMMENT ON COLUMN rag.rerank_policies.created_at IS ' / v2.1 계승';
 COMMENT ON COLUMN rag.rerank_policies.description IS ' / v2.1 계승';
@@ -659,7 +676,7 @@ CREATE INDEX catalog_content_countries_reverse_idx ON catalog.content_countries 
 CREATE UNIQUE INDEX catalog_cast_order_uq ON catalog.content_credits (content_id, billing_order) WHERE role='cast';
 CREATE INDEX catalog_content_credits_person_idx ON catalog.content_credits (person_id, role, content_id);
 CREATE INDEX catalog_availability_provider_idx ON catalog.content_ott_availability (ott_provider_id, region, offer_type, content_id) WHERE is_available;
-CREATE UNIQUE INDEX rag_one_active_policy_uq ON rag.rerank_policies ((is_active)) WHERE is_active;
+CREATE UNIQUE INDEX rag_one_active_policy_per_formula_uq ON rag.rerank_policies (cosine_transform) WHERE is_active;
 CREATE INDEX rag_embeddings_document_idx ON rag.content_embeddings (document_id);
 CREATE INDEX rag_embeddings_active_idx ON rag.content_embeddings (document_id) WHERE is_active;
 CREATE INDEX ingest_runs_scope_snapshot_idx ON ingest.ingestion_runs (source, scope, snapshot_at DESC);

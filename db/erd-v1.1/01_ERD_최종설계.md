@@ -1983,13 +1983,20 @@ CHECK (char_length(btrim(title)) > 0)
 
 DB: `content_db` · 설계 기준선 전체 속성
 
+2026-11-22 (이슈 #93): ureka-content의 `V19__search_contents_v2.sql`(PR #49, main `9d9c1cc`)이 이 표를 고쳤다. 아래 내용은 V19를 적용한 뒤의 정의다. 바뀐 곳은 취향 가중치 컬럼 3개 추가, `vote_count_cap`의 NULL 허용, `cosine_transform`의 허용 값 추가, 식마다 쓰는 컬럼의 조합을 강제하는 CHECK 추가, 활성 정책 인덱스의 교체다. 이 표는 content의 검색 함수만 읽는다. 검색 함수가 받는 `policy_version` 문자열과 함수의 입력·반환은 바뀌지 않았다.
+
+`cosine_transform`은 그 정책이 어느 식을 쓰는지 구분하는 값이다. `shift_scale_v1`은 검색 함수 v1(`rag.search_contents_v1`)의 식이고, `minmax_pool_v1`은 검색 함수 v2(`rag.search_contents_v2`)의 식이다. 식의 정의는 [v1 정의서](02_검색함수_인터페이스_정의서.md)와 [v2 정의서](17_검색함수_v2_인터페이스_정의서.md) 4절에 있다.
+
 | 속성 | 자료형 | NULL | 기본값/생성 | 의미 |
 |---|---|---|---|---|
 | policy_version | TEXT | N | 명시 입력 |  |
-| cosine_transform | TEXT | N | 'shift_scale_v1' |  |
-| semantic_weight | NUMERIC(5,4) | N | 명시 입력 | 문서v1은0.8500 |
-| quality_weight | NUMERIC(5,4) | N | 명시 입력 | 문서v1은0.1500 |
-| vote_count_cap | INTEGER | N | 명시 입력 | 문서v1은10000 |
+| cosine_transform | TEXT | N | 'shift_scale_v1' | 정책이 쓰는 식. `shift_scale_v1`은 v1의 식(1 - distance / 2), `minmax_pool_v1`은 v2의 식(후보 풀 안에서 최솟값·최댓값 정규화) |
+| semantic_weight | NUMERIC(5,4) | N | 명시 입력 | 의미 항의 가중치. rag-rerank-v1과 rag-rerank-v2 모두 0.8500 |
+| quality_weight | NUMERIC(5,4) | N | 명시 입력 | `shift_scale_v1`에서는 평점·투표 수 항의 가중치, `minmax_pool_v1`에서는 정규화 log(1 + vote_count) 항의 가중치. rag-rerank-v1과 rag-rerank-v2 모두 0.1500 |
+| vote_count_cap | INTEGER | Y | 명시 입력 | `shift_scale_v1`에서만 쓴다. rag-rerank-v1은 10000. `minmax_pool_v1`에서는 NULL |
+| preference_weight | NUMERIC(5,4) | Y | 명시 입력 | `minmax_pool_v1`에서만 쓴다. 취향 항의 가중치. rag-rerank-v2는 0.2000 |
+| preference_genre_weight | NUMERIC(5,4) | Y | 명시 입력 | `minmax_pool_v1`에서만 쓴다. 취향 안에서 장르 일치의 비율. rag-rerank-v2는 0.7000 |
+| preference_era_weight | NUMERIC(5,4) | Y | 명시 입력 | `minmax_pool_v1`에서만 쓴다. 취향 안에서 시대 일치의 비율. rag-rerank-v2는 0.3000 |
 | is_active | BOOLEAN | N | false |  |
 | created_at | TIMESTAMPTZ | N | CURRENT_TIMESTAMP |  |
 | description | TEXT | Y | 명시 입력 |  |
@@ -1999,23 +2006,46 @@ DB: `content_db` · 설계 기준선 전체 속성
 ```sql
 PRIMARY KEY (policy_version)
 CHECK (char_length(btrim(policy_version)) > 0)
-CHECK (cosine_transform='shift_scale_v1')
+CHECK (cosine_transform IN ('shift_scale_v1', 'minmax_pool_v1'))
 CHECK (semantic_weight BETWEEN 0 AND 1 AND quality_weight BETWEEN 0 AND 1)
 CHECK (semantic_weight + quality_weight = 1.0000)
 CHECK (vote_count_cap > 0)
 CHECK (description IS NULL OR char_length(btrim(description)) > 0)
+-- 식마다 쓰는 컬럼의 조합 (rerank_policies_formula_columns_check)
+CHECK (
+    (cosine_transform = 'shift_scale_v1'
+        AND vote_count_cap IS NOT NULL
+        AND preference_weight IS NULL AND preference_genre_weight IS NULL AND preference_era_weight IS NULL)
+    OR
+    (cosine_transform = 'minmax_pool_v1'
+        AND vote_count_cap IS NULL
+        AND preference_weight IS NOT NULL AND preference_weight BETWEEN 0 AND 1
+        AND preference_genre_weight IS NOT NULL AND preference_genre_weight BETWEEN 0 AND 1
+        AND preference_era_weight IS NOT NULL AND preference_era_weight BETWEEN 0 AND 1)
+)
 ```
 
 **추가 인덱스**
 
 ```sql
-CREATE UNIQUE INDEX rag_one_active_policy_uq ON rag.rerank_policies ((is_active)) WHERE is_active;
+-- 식(cosine_transform)마다 활성 정책은 하나. 표 전체에서 하나로 제한하던 rag_one_active_policy_uq를 대체한다
+CREATE UNIQUE INDEX rag_one_active_policy_per_formula_uq ON rag.rerank_policies (cosine_transform) WHERE is_active;
 ```
+
+**저장된 정책 행** (ureka-content V19 기준)
+
+| policy_version | cosine_transform | semantic_weight | quality_weight | vote_count_cap | preference_weight | preference_genre_weight | preference_era_weight | is_active |
+|---|---|---|---|---|---|---|---|---|
+| rag-rerank-v1 | shift_scale_v1 | 0.8500 | 0.1500 | 10000 | NULL | NULL | NULL | true |
+| rag-rerank-v2 | minmax_pool_v1 | 0.8500 | 0.1500 | NULL | 0.2000 | 0.7000 | 0.3000 | true |
 
 **처리·삭제/시행 규칙**
 
 - 정책 행은 새 버전 추가로 관리. 버전 없는 상수 SQL에 가중치를 중복 관리하지 않음.
 - 완성된 재정렬 수식·품질 회귀는 AI팀이 실제 검색 SQL에서 제공. 설계 완료를 검색 구현 완료로 표시하지 않음.
+- 활성 정책은 식(`cosine_transform`)마다 하나다. recommend가 v2로 전환하기 전까지 v1 함수와 v2 함수가 함께 호출되므로 `rag-rerank-v1`과 `rag-rerank-v2`가 동시에 활성이다.
+- 검색 함수는 자기 식의 정책만 받는다. v1 함수는 `cosine_transform = 'shift_scale_v1'`인 활성 정책만, v2 함수는 `cosine_transform = 'minmax_pool_v1'`인 활성 정책만 받는다. v1 함수에 `policy_version = rag-rerank-v2`를 넣거나 v2 함수에 `rag-rerank-v1`을 넣으면 `POLICY_VERSION_UNAVAILABLE`로 거절한다. v1 함수의 이 확인은 ureka-content `V20__search_contents_v1_policy_formula_check.sql`이 더했다. V20 전에는 v1 함수가 v2의 정책을 받아 `final_score`가 null인 정상 응답을 냈다. 올바른 정책 이름(`rag-rerank-v1`)을 쓰는 v1 호출의 입력, 반환, 점수는 V20 전후가 같다.
+- 구현과 검증의 상태 (2026-11-22): V19와 V20은 ureka-content main에 병합되었고, ureka-content의 시험(전용 DB에 전체 마이그레이션을 적용하는 방식)으로 확인했다. 서버의 DB에 V19·V20이 적용되었는지는 이 문서를 고친 시점에 확인하지 못했다 (CN 담당의 후속 작업).
 
 ### rag.content_search_documents — 콘텐츠 검색문서 버전
 
