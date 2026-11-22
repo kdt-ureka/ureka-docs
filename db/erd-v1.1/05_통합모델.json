@@ -4272,15 +4272,15 @@
           "type": "TEXT",
           "required": "필수",
           "default": "'shift_scale_v1'",
-          "description": "",
-          "origin": "v2.1 계승"
+          "description": "정책이 쓰는 식. shift_scale_v1은 v1의 식(1 - distance / 2), minmax_pool_v1은 v2의 식(후보 풀 안에서 최솟값·최댓값 정규화)",
+          "origin": "v2.1 계승; 허용 값 추가는 ureka-content V19 (검색 함수 v2)"
         },
         {
           "name": "semantic_weight",
           "type": "NUMERIC(5,4)",
           "required": "필수",
           "default": "명시 입력",
-          "description": "문서v1은0.8500",
+          "description": "의미 항의 가중치. rag-rerank-v1과 rag-rerank-v2 모두 0.8500",
           "origin": "v2.1 계승"
         },
         {
@@ -4288,16 +4288,40 @@
           "type": "NUMERIC(5,4)",
           "required": "필수",
           "default": "명시 입력",
-          "description": "문서v1은0.1500",
+          "description": "shift_scale_v1에서는 평점·투표 수 항의 가중치, minmax_pool_v1에서는 정규화 log(1 + vote_count) 항의 가중치. rag-rerank-v1과 rag-rerank-v2 모두 0.1500",
           "origin": "v2.1 계승"
         },
         {
           "name": "vote_count_cap",
           "type": "INTEGER",
-          "required": "필수",
+          "required": "선택",
           "default": "명시 입력",
-          "description": "문서v1은10000",
-          "origin": "v2.1 계승"
+          "description": "shift_scale_v1에서만 쓴다. rag-rerank-v1은 10000. minmax_pool_v1에서는 NULL",
+          "origin": "v2.1 계승; NULL 허용은 ureka-content V19 (검색 함수 v2)"
+        },
+        {
+          "name": "preference_weight",
+          "type": "NUMERIC(5,4)",
+          "required": "선택",
+          "default": "명시 입력",
+          "description": "minmax_pool_v1에서만 쓴다. 취향 항의 가중치. rag-rerank-v2는 0.2000",
+          "origin": "ureka-content V19 (검색 함수 v2)"
+        },
+        {
+          "name": "preference_genre_weight",
+          "type": "NUMERIC(5,4)",
+          "required": "선택",
+          "default": "명시 입력",
+          "description": "minmax_pool_v1에서만 쓴다. 취향 안에서 장르 일치의 비율. rag-rerank-v2는 0.7000",
+          "origin": "ureka-content V19 (검색 함수 v2)"
+        },
+        {
+          "name": "preference_era_weight",
+          "type": "NUMERIC(5,4)",
+          "required": "선택",
+          "default": "명시 입력",
+          "description": "minmax_pool_v1에서만 쓴다. 취향 안에서 시대 일치의 비율. rag-rerank-v2는 0.3000",
+          "origin": "ureka-content V19 (검색 함수 v2)"
         },
         {
           "name": "is_active",
@@ -4327,18 +4351,21 @@
       "constraints": [
         "PRIMARY KEY (policy_version)",
         "CHECK (char_length(btrim(policy_version)) > 0)",
-        "CHECK (cosine_transform='shift_scale_v1')",
+        "CHECK (cosine_transform IN ('shift_scale_v1', 'minmax_pool_v1'))",
         "CHECK (semantic_weight BETWEEN 0 AND 1 AND quality_weight BETWEEN 0 AND 1)",
         "CHECK (semantic_weight + quality_weight = 1.0000)",
         "CHECK (vote_count_cap > 0)",
-        "CHECK (description IS NULL OR char_length(btrim(description)) > 0)"
+        "CHECK (description IS NULL OR char_length(btrim(description)) > 0)",
+        "CHECK ((cosine_transform = 'shift_scale_v1' AND vote_count_cap IS NOT NULL AND preference_weight IS NULL AND preference_genre_weight IS NULL AND preference_era_weight IS NULL) OR (cosine_transform = 'minmax_pool_v1' AND vote_count_cap IS NULL AND preference_weight IS NOT NULL AND preference_weight BETWEEN 0 AND 1 AND preference_genre_weight IS NOT NULL AND preference_genre_weight BETWEEN 0 AND 1 AND preference_era_weight IS NOT NULL AND preference_era_weight BETWEEN 0 AND 1))"
       ],
       "indexes": [
-        "CREATE UNIQUE INDEX rag_one_active_policy_uq ON rag.rerank_policies ((is_active)) WHERE is_active;"
+        "CREATE UNIQUE INDEX rag_one_active_policy_per_formula_uq ON rag.rerank_policies (cosine_transform) WHERE is_active;"
       ],
       "rules": [
         "정책 행은 새 버전 추가로 관리. 버전 없는 상수 SQL에 가중치를 중복 관리하지 않음.",
-        "완성된 재정렬 수식·품질 회귀는 AI팀이 실제 검색 SQL에서 제공. 설계 완료를 검색 구현 완료로 표시하지 않음."
+        "완성된 재정렬 수식·품질 회귀는 AI팀이 실제 검색 SQL에서 제공. 설계 완료를 검색 구현 완료로 표시하지 않음.",
+        "활성 정책은 식(cosine_transform)마다 하나다. recommend가 v2로 전환하기 전까지 rag-rerank-v1과 rag-rerank-v2가 동시에 활성이다 (ureka-content V19).",
+        "검색 함수는 자기 식의 정책만 받는다. v1 함수에 rag-rerank-v2를 넣거나 v2 함수에 rag-rerank-v1을 넣으면 POLICY_VERSION_UNAVAILABLE로 거절한다 (v1 함수의 확인은 ureka-content V20)."
       ],
       "logical": [],
       "database": "content_db",
