@@ -35,7 +35,7 @@ chat은 기존 복원 규칙으로 `previousInterpretation`을 가져올 메시�
 
 recommend는 이 필드가 있을 때 `requestKind=GENRE`, `previousInterpretation=null`, 명시 null, 알 수 없는 값, 코드가 이전 해석과 맞지 않는 경우를 `400 COMMON_INVALID_INPUT`으로 거절한다. 맞는지는 저장된 **정책 적용 후의 이전 해석**만으로 판정한다: 이전 해석의 intent가 recommend 또는 refine이고, 5.1절 우선순위로 고른 첫 안내 코드가 필드 값과 같아야 한다. `TV_RUNTIME_UNSUPPORTED`는 `filters.media=tv`이고 `filters.runtimeMin/Max` 또는 `effectiveConditions.minRuntimeMinutes/maxRuntimeMinutes` 중 하나라도 값이 있을 때 성립한다(0도 값이다). series/variety에서 제거되어 `ignoredConditions`에만 남은 시간 조건은 근거가 되지 않는다. 필드가 없다는 사실로 직전 응답이 안내였는지 추정해 조건을 풀지 않는다.
 
-chat은 `CONDITION_LIMIT_EXCEEDED`와 `CONDITION_TARGET_UNSPECIFIED` 응답을 `OUT_OF_SCOPE`처럼 이전 해석 복원 후보에서 제외하고 그 앞의 적용된 해석(S)을 복원한다. 가장 최근에 완료된 assistant 응답(R)을 판단할 때는 이 두 응답도 포함한다. 두 새 안내도 가장 최근 완료 응답 판단에 포함하며, 최신 응답이 두 새 안내 중 하나면 과거 `previousConditionNoticeCode`를 생략한다. 같은 시점의 대화 이력으로 다음처럼 판단한다.
+chat은 `CONDITION_LIMIT_EXCEEDED`와 `CONDITION_TARGET_UNSPECIFIED` 응답을 `OUT_OF_SCOPE`처럼 이전 해석 복원 후보에서 제외하고 그 앞의 적용된 해석(S)을 복원한다. 두 새 안내도 가장 최근에 완료된 assistant 응답(R) 판단에 포함하며, 최신 응답이 두 새 안내 중 하나면 과거 `previousConditionNoticeCode`를 생략한다. 같은 시점의 대화 이력으로 다음처럼 판단한다.
 
 | R과 S | chat이 보내는 것 |
 |---|---|
@@ -148,7 +148,7 @@ execution은 단계별 운영 계측을 위한 확장 metadata이며 추천 판�
 
 ## 5.1 미지원 조건 안내 (CONDITION_NOTICE)
 
-**적용 범위:** CHAT 요청에서 해석 intent가 recommend 또는 refine일 때 검색 직전에만 적용한다. CLARIFY·OUT_OF_SCOPE·title_search는 기존 분기를 먼저 따르며(title_search는 referenceTitles가 있어도 TITLE_SEARCH_UNAVAILABLE), 이 절의 판정을 하지 않는다. 유효한 `previousConditionNoticeCode`가 있는 후속 요청에서, 직전 CONDITION_NOTICE를 이어가는 조건 변경 없는 응답(예: "응", "다른 3편 추천해 줘")은 이전 조건을 유지한 refine으로 본다. 코드가 없으면 이 특수 처리를 하지 않고 기존 해석 분기를 따른다. `previousChangeNotApplied`가 있는 요청은 아래 "상한 초과와 대상 불명 안내"를 따르며, 이 요청에서는 짧은 동의나 대상이 분명하지 않은 해제에 한해 해석 intent가 `clarify`여도 `CONDITION_TARGET_UNSPECIFIED`가 먼저다. 해제 표현이 없는 일반 조건 추가는 대상 불명 응답만 내지 않고 아래의 보존·병합 규칙을 따른다. 명시적 재시작·제목 찾기·서비스 밖 요청은 기존 분기를 따른다.
+**적용 범위:** CHAT 요청에서 해석 intent가 recommend 또는 refine일 때 검색 직전에만 적용한다. CLARIFY·OUT_OF_SCOPE·title_search는 기존 분기를 먼저 따르며(title_search는 referenceTitles가 있어도 TITLE_SEARCH_UNAVAILABLE), 정상 비검색 응답으로 끝나므로 이 절의 새 상한·미지원 안내 판정을 하지 않는다. 다만 기존 해석 검증(예: 고유 제목 101개나 해석 크기 초과 시 502)은 그대로 먼저 적용되고, 아래 `previousChangeNotApplied`의 대상 불명 예외도 유지한다. 유효한 `previousConditionNoticeCode`가 있는 후속 요청에서, 직전 CONDITION_NOTICE를 이어가는 조건 변경 없는 응답(예: "응", "다른 3편 추천해 줘")은 이전 조건을 유지한 refine으로 본다. 코드가 없으면 이 특수 처리를 하지 않고 기존 해석 분기를 따른다. `previousChangeNotApplied`가 있는 요청은 아래 "상한 초과와 대상 불명 안내"를 따르며, 이 요청에서는 짧은 동의나 대상이 분명하지 않은 해제에 한해 해석 intent가 `clarify`여도 `CONDITION_TARGET_UNSPECIFIED`가 먼저다. 해제 표현이 없는 일반 조건 추가는 대상 불명 응답만 내지 않고 아래의 보존·병합 규칙을 따른다. 명시적 재시작·제목 찾기·서비스 밖 요청은 기존 분기를 따른다.
 
 **처리 순서:** ① 조건 병합 → ② 기존 정책 적용(series/variety의 시간 조건 제거, SourceMap 정리, ignoredConditions 기록)과 중복 제거 → ③ 상한 검사(아래 "상한 초과와 대상 불명 안내") → ④ 미지원 조건 판정 → ⑤ 해당하면 CONDITION_NOTICE로 종료, 아니면 검색한다. 조건을 임의로 빼고 검색하지 않는다. 병합·정리 단계에서 목록을 100개로 자르거나 새 값을 덜어내지 않으며, 값을 잃지 않은 최종 조건으로 ③을 판정한다. 상한 검사와 값 보존은 이전 해석이 없거나 `clarify`인 경우에도 적용한다. 다만 `CONDITION_LIMIT_EXCEEDED` 안내는 유효한 recommend/refine 이전 해석이 있는 CHAT에서 현재 최종 intent가 recommend 또는 refine일 때만 반환한다. `previousChangeNotApplied`가 있는 요청의 대상 불명 판정은 새 조건 적용과 ③ 상한 검사보다 먼저 한다.
 
@@ -185,7 +185,7 @@ execution은 단계별 운영 계측을 위한 확장 metadata이며 추천 판�
 - `CONDITION_TARGET_UNSPECIFIED`는 이번 변경 전체를 보류한다. 대상이 분명하지 않은 해제와 새 조건이 함께 와도 새 조건을 적용하지 않고 병합 결과의 상한도 검사하지 않는다. 대상을 가리키는지의 판정은 위 후속 요청 규칙과 같다.
 - `previousChangeNotApplied`가 있는 요청은 이전 해석의 조건을 미지원 조건뿐 아니라 지원 조건과 직전 성공 추천의 제외 목록까지 모두 보존한다. 사용자가 명시적으로 지정한 조건만 대응 conditionSources·이전 semanticQuery의 같은 표현과 함께 제거하며, 모델이 지원 조건을 누락해도 이전 값을 유지한다. 해제와 새 조건이 함께 있고 대상이 분명하면 둘을 적용한 뒤 상한과 미지원 조건을 다시 판정한다. 조건 추가만 있으면 병합 뒤 다시 판정한다. 모든 미지원 조건이 사라지면 일반 규칙으로 검색한다.
 - 응답이 이전 해석과 같지 않거나 이전 해석이 없거나, 요청에 필드가 없는데 `CONDITION_TARGET_UNSPECIFIED`가 오는 등 요청과 맞지 않으면 chat과 recommend 모두 적용 상태를 저장하기 전에 거절한다. 두 코드의 검증은 위 네 코드의 "해석에서 계산한 최우선 코드와 같아야 한다" 검사와 별도 분기이며, 해석 동등성은 필드 순서와 무관하게 비교하되 누락과 명시한 빈 배열을 구분한다.
-- 이전 해석이 없거나 `clarify`인 상태에서 이번 요청의 해석 자체가 상한을 넘으면 값을 자르거나 검색을 호출하지 않고 검색 전에 `502`로 종료한다. 이 경우의 사용자 안내 계약은 아직 정하지 않았으며 정해질 때까지 이 동작을 유지한다. 요청 본문 자체의 상한 위반은 기존 `400 COMMON_INVALID_INPUT`을 유지한다.
+- 유효한 이전 추천·수정 해석이 없는 경우(예: 이전 해석 없음, 이전 intent가 `clarify`)에 이번 요청의 해석 자체가 상한을 넘으면 값을 자르거나 검색을 호출하지 않고 검색 전에 `502`로 종료한다. 이 경우의 사용자 안내 계약은 아직 정하지 않았으며 정해질 때까지 이 동작을 유지한다. 요청 본문 자체의 상한 위반은 기존 `400 COMMON_INVALID_INPUT`을 유지한다.
 
 **경우별 응답**
 
@@ -193,7 +193,8 @@ execution은 단계별 운영 계측을 위한 확장 metadata이며 추천 판�
 |---|---|
 | 기준 작품·제목 제외·특정 회차 | CONDITION_NOTICE + 해당 코드 |
 | media=tv + 시간 조건 | CONDITION_NOTICE + TV_RUNTIME_UNSUPPORTED |
-| 유효한 이전 추천·수정 해석이 있는 CHAT에서 병합 결과가 상한 초과 | CONDITION_NOTICE + CONDITION_LIMIT_EXCEEDED (이번 변경 미적용) |
+| 유효한 이전 추천·수정 해석이 있는 CHAT에서 현재 최종 intent도 recommend 또는 refine이고 병합 결과가 상한 초과 | CONDITION_NOTICE + CONDITION_LIMIT_EXCEEDED (이번 변경 미적용) |
+| 유효한 이전 추천·수정 해석이 없는 CHAT(이전 해석 없음, 이전 intent가 clarify)에서 상한 초과 | 값을 자르거나 검색하지 않고 검색 전 502 (사용자 안내 계약은 추후) |
 | 짧은 동의·대상 불명 해제(`previousChangeNotApplied=true`) | CONDITION_NOTICE + CONDITION_TARGET_UNSPECIFIED (조건 유지) |
 | 매체 미지정 + 시간 조건 | 기존 RECOMMEND(영화 검색). TV는 러닝타임 정보가 없어 제외됐다는 notice를 붙인다. ignoredConditions를 TV 제외 사유로 쓰지 않는다 |
 | series/variety + 시간 조건 | 기존 RECOMMEND(시간 조건 제거, TV_RUNTIME_UNAVAILABLE 기록, notice) |
