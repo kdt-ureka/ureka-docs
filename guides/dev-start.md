@@ -122,7 +122,7 @@ python -m pip install --no-deps -e .
 |---|---|---|
 | chat | `python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8082` | 필수 환경 변수 없음. 업무 API·DB 연결은 아직 없음 |
 | recommend | `python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000` | `MOCK_MODE=true`(기본)면 키·DB 없이 mock SSE. 실제 파이프라인 미구현 |
-| ingest | `cp .env.example .env` 후 `python -m ingest check-config` | 서버가 아니라 1회 실행 작업. 지금은 설정 확인 명령만 있음 |
+| ingest | `cp .env.example .env` 후 `python -m ingest check-config` | 서버가 아니라 1회 실행 작업. 명령은 `check-config`(설정 확인), `load-initial`(staging CSV 적재. `--with-embeddings`를 붙이면 임베딩까지 생성), `finalize-ott --run-id <번호>`(완료된 OTT 스냅샷을 현재 상태에 반영) |
 
 **검사** (세 저장소 같음. CI도 같은 명령을 `pip check`와 함께 돌립니다)
 

@@ -2101,7 +2101,7 @@ CHECK (generation_status <> 'completed' OR generated_at IS NOT NULL)
 
 - 문서 content_id는생성 후불변. Phase 3 불변trigger가필수이며단순FK로대체하지않음.
 - 개인 대화를 공용 문서로 적재하지 않음. 입력·해시 canonical은 v2.1의 규칙을 유지하고 TV 템플릿 변경 시 버전으로 추적.
-- 임베딩 실행 시 `contents.overview + situations + tags + keywords + contents.tagline`을 버전 있는 포맷으로 동적 조합한다.
+- 임베딩 실행 시 `contents.overview + situations + tags + keywords + contents.tagline`을 버전 있는 포맷으로 동적 조합한다. 라벨·구분자·빈 값의 처리는 [실제 입력 형식](16_AI팀_v0.0.21_원본_변경목록.md#실제-입력-형식)에 있다.
 - 합성 문자열 `embedding_text`/`document_input`은 DB에 중복 저장하지 않으며 원천 필드 해시와 embedding `input_hash`로 재현성을 검증한다.
 - 미완성 적재를 검색 후보로 활성화하지 않음.
 
