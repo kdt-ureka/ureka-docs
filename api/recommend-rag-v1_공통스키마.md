@@ -135,7 +135,7 @@ RecommendationItem은 contentId(UUID), reason(nonempty string), evidence(아래 
 | aiGenerated | boolean; 고정대체 이유 하나라도 있으면 false | true (해석AI 되묻기) | false | false |
 | shortage | item<3이면 true, 3이면 false | false | false | false |
 | suggestedGenres | UUID[]; 계산 안 됐으면 []; null 금지 | [] | [] | [] |
-| interpretation | Interpretation, intent recommend/refine | Interpretation, intent clarify | Interpretation, intent out_of_scope 또는 title_search | Interpretation, intent recommend/refine. 조건 병합과 기존 정책 적용이 끝난 해석을 담고, 적용하지 않은 사유는 metadata.ignoredConditions에 둔다. 남아 있는 미지원 조건은 해석에 보존한다  `CONDITION_LIMIT_EXCEEDED`·`CONDITION_TARGET_UNSPECIFIED`는 이번 변경을 적용하지 않으므로 요청의 `previousInterpretation`과 같은 해석을 담고 `metadata.ignoredConditions`는 빈 배열이다(5.1절) |
+| interpretation | Interpretation, intent recommend/refine | Interpretation, intent clarify | Interpretation, intent out_of_scope 또는 title_search | Interpretation, intent recommend/refine. 조건 병합과 기존 정책 적용이 끝난 해석을 담고, 적용하지 않은 사유는 metadata.ignoredConditions에 둔다. 남아 있는 미지원 조건은 해석에 보존한다. `CONDITION_LIMIT_EXCEEDED`·`CONDITION_TARGET_UNSPECIFIED`는 이번 변경을 적용하지 않으므로 요청의 `previousInterpretation`과 같은 해석을 담고 `metadata.ignoredConditions`는 빈 배열이다(5.1절) |
 | metadata | Metadata | Metadata | Metadata | Metadata |
 
 CONDITION_NOTICE는 지원하지 않는 조건, 조건 개수·크기 상한 초과, 대상이 분명하지 않은 해제 요청 때문에 검색·작품 선택·이유 생성 없이 안내로 끝낸 정상 응답이다(HTTP 200). 검색을 거친 0건(RECOMMEND 0편, M1)과 다르며, requestKind=GENRE에서는 나오지 않는다. 자세한 규칙은 5.1절이다.
@@ -161,19 +161,6 @@ execution은 단계별 운영 계측을 위한 확장 metadata이며 추천 판�
 | `EPISODE_TARGET_UNSUPPORTED` | 특정 회차 지정(scopeNote=episode) | 지금은 특정 회차를 골라 추천할 수 없어요. 회차 조건을 빼고 시리즈나 예능 프로그램 단위로 다시 요청해 주세요. |
 | `TV_RUNTIME_UNSUPPORTED` | media=tv이고 시간 조건이 있음 | TV는 러닝타임을 확인할 수 없어요. 시간 조건을 빼고 다시 요청해 주세요. |
 
-**상한 초과와 대상 불명 안내:** 아래 두 코드는 미지원 조건이 아니므로 `previousConditionNoticeCode`의 enum에 넣지 않는다. 응답 형태는 같다: 검색·작품 선택·이유 생성 없이 HTTP 200, `notice`는 null(chat이 messageCode로 고정 문구 조립), `ignoredConditions`는 빈 배열, `interpretation`은 요청의 `previousInterpretation`과 같다(5절의 "이번 요청의 성공한 최종 해석"에 대한 예외). 실행 기록에는 모델 해석을 한 번 실행한 `interpret`가 필수이고 이 단계 검사는 다른 CONDITION_NOTICE와 같다.
-
-| messageCode | 언제 | 고정 문구 |
-|---|---|---|
-| `CONDITION_LIMIT_EXCEEDED` | 유효한 recommend/refine 이전 해석이 있는 CHAT에서 현재 요청의 최종 intent가 recommend 또는 refine이고, 병합·정책 적용·중복 제거를 마친 최종 조건이 해석 안 목록 각각 100개 또는 해석 전체 32,768바이트(compact UTF-8 JSON)를 넘음 | 조건이 너무 많거나 길어서 이번 요청을 적용하지 못했어요. 조건을 줄이거나 짧게 적어 다시 요청해 주세요. |
-| `CONDITION_TARGET_UNSPECIFIED` | 요청에 `previousChangeNotApplied=true`가 있고, 요청이 짧은 동의("응")이거나 해제를 요청했으나 대상이 분명하지 않음("그 조건은 빼줘", "그 조건은 빼고 코미디로 추천해 줘") | 줄이거나 빼려는 조건을 구체적으로 알려 주세요. |
-
-- `CONDITION_LIMIT_EXCEEDED`가 나오면 이번 조건 변경을 적용하지 않고 마지막으로 적용된 상태를 유지한다. 네 미지원 코드보다 앞선다. 요청 본문 자체의 상한 위반(요청의 `previousInterpretation`이 32,768바이트 초과, 제외·시청 UUID 합집합 1,000개 초과 등)은 이 안내가 아니라 `400 COMMON_INVALID_INPUT`이다. 모델의 형식 오류와 상한과 무관한 해석 검증 오류는 기존 분기를 따른다.
-- `CONDITION_TARGET_UNSPECIFIED`는 이번 변경 전체를 보류한다. 대상이 분명하지 않은 해제와 새 조건이 함께 와도 새 조건을 적용하지 않고 병합 결과의 상한도 검사하지 않는다. 대상을 가리키는지의 판정은 아래 후속 요청 규칙과 같다.
-- `previousChangeNotApplied`가 있는 요청은 이전 해석의 조건을 미지원 조건뿐 아니라 지원 조건과 직전 성공 추천의 제외 목록까지 모두 보존한다. 사용자가 명시적으로 지정한 조건만 대응 conditionSources·이전 semanticQuery의 같은 표현과 함께 제거하며, 모델이 지원 조건을 누락해도 이전 값을 유지한다. 해제와 새 조건이 함께 있고 대상이 분명하면 둘을 적용한 뒤 상한과 미지원 조건을 다시 판정한다. 조건 추가만 있으면 병합 뒤 다시 판정한다. 모든 미지원 조건이 사라지면 일반 규칙으로 검색한다.
-- 응답이 이전 해석과 같지 않거나 이전 해석이 없거나, 요청에 필드가 없는데 `CONDITION_TARGET_UNSPECIFIED`가 오는 등 요청과 맞지 않으면 chat과 recommend 모두 적용 상태를 저장하기 전에 거절한다. 두 코드의 검증은 위 네 코드의 "해석에서 계산한 최우선 코드와 같아야 한다" 검사와 별도 분기이며, 해석 동등성은 필드 순서와 무관하게 비교하되 누락과 명시한 빈 배열을 구분한다.
-- 이전 해석이 없거나 `clarify`인 상태에서 이번 요청의 해석 자체가 상한을 넘는 경우는 이 절에서 정하지 않는다.
-
 - 한 요청에 여러 조건이 걸리면 하나만 안내한다. 우선순위는 특정 회차 > 기준 작품 > 제목 제외 > TV 시간 조건이다. 나머지 조건은 interpretation에 저장하고, 후속 요청의 조건 복원은 아래 이전 해석 복원 규칙을 따른다.
 - 모든 문구는 사용자가 조건을 바꿔 다시 요청하게 안내한다. 응답은 "응" 같은 짧은 동의를 기다리지 않으며, 짧은 동의로 시간 조건만 해제하는 흐름은 이 계약에 포함하지 않는다.
 - ignoredConditions에 항목이 있으면(예: series/variety의 시간 조건 제거) chat은 코드별 고정 문구 뒤에 적용된 정책 안내를 덧붙인다(정본 오케스트레이션 4절의 기존 안내 의무). notice 필수 검사("ignoredConditions가 있으면 notice 필수")는 CONDITION_NOTICE에는 적용하지 않고, RECOMMEND·CLARIFY의 검사는 그대로다.
@@ -186,6 +173,19 @@ execution은 단계별 운영 계측을 위한 확장 metadata이며 추천 판�
   - `TV_RUNTIME_UNSUPPORTED`의 시간 조건도 같은 규칙이다. media=tv와 시간 조건을 유지하고, 사용자가 시간 조건을 빼겠다고 명시하면 이전 시간 경계와 대응 conditionSources를 다시 쓰지 않는다. 짧은 동의("응")만으로는 해제하지 않으며 검색 없이 같은 안내를 다시 표시한다. 새 요청에서 시간을 다시 정하면 그 값으로 다시 판정하고, 현재 요청의 finalOverrides에 시간이 있으면 기존 우선순위대로 적용한다.
 - 두 새 안내(`CONDITION_LIMIT_EXCEEDED`, `CONDITION_TARGET_UNSPECIFIED`)도 해석과 messageCode를 저장하고, 다음 요청에서는 위 2절의 S·R 규칙으로 복원한다. 후속 요청에서 "응"은 `CONDITION_TARGET_UNSPECIFIED`, 대상을 명시한 해제는 그 조건만 제거, 상한을 계속 넘기는 요청은 매번 `CONDITION_LIMIT_EXCEEDED`다.
 - 안내 응답의 저장: 추천 객체는 만들지 않으며(cards=null) assistant 메시지·executionVersions·대화 완료는 저장한다. 새 SSE 이벤트는 추가하지 않는다. 직전에 비어 있지 않은 추천이 있었다면 그 제외 목록을 이 응답이 덮어쓰지 않는다.
+
+**상한 초과와 대상 불명 안내:** 아래 두 코드는 미지원 조건이 아니므로 `previousConditionNoticeCode`의 enum에 넣지 않는다. 응답 형태는 같다: 검색·작품 선택·이유 생성 없이 HTTP 200, `notice`는 null(chat이 messageCode로 고정 문구 조립), `ignoredConditions`는 빈 배열, `interpretation`은 요청의 `previousInterpretation`과 같다(5절의 "이번 요청의 성공한 최종 해석"에 대한 예외). 실행 기록에는 모델 해석을 한 번 실행한 `interpret`가 필수이고 이 단계 검사는 다른 CONDITION_NOTICE와 같다.
+
+| messageCode | 언제 | 고정 문구 |
+|---|---|---|
+| `CONDITION_LIMIT_EXCEEDED` | 유효한 recommend/refine 이전 해석이 있는 CHAT에서 현재 요청의 최종 intent가 recommend 또는 refine이고, 병합·정책 적용·중복 제거를 마친 최종 조건이 해석 안 목록 각각 100개 또는 해석 전체 32,768바이트(compact UTF-8 JSON)를 넘음 | 조건이 너무 많거나 길어서 이번 요청을 적용하지 못했어요. 조건을 줄이거나 짧게 적어 다시 요청해 주세요. |
+| `CONDITION_TARGET_UNSPECIFIED` | 요청에 `previousChangeNotApplied=true`가 있고, 요청이 짧은 동의("응")이거나 해제를 요청했으나 대상이 분명하지 않음("그 조건은 빼줘", "그 조건은 빼고 코미디로 추천해 줘") | 줄이거나 빼려는 조건을 구체적으로 알려 주세요. |
+
+- `CONDITION_LIMIT_EXCEEDED`가 나오면 이번 조건 변경을 적용하지 않고 마지막으로 적용된 상태를 유지한다. 네 미지원 코드보다 앞선다. 요청 본문 자체의 상한 위반(요청의 `previousInterpretation`이 32,768바이트 초과, 제외·시청 UUID 합집합 1,000개 초과 등)은 이 안내가 아니라 `400 COMMON_INVALID_INPUT`이다. 모델의 형식 오류와 상한과 무관한 해석 검증 오류는 기존 분기를 따른다.
+- `CONDITION_TARGET_UNSPECIFIED`는 이번 변경 전체를 보류한다. 대상이 분명하지 않은 해제와 새 조건이 함께 와도 새 조건을 적용하지 않고 병합 결과의 상한도 검사하지 않는다. 대상을 가리키는지의 판정은 아래 후속 요청 규칙과 같다.
+- `previousChangeNotApplied`가 있는 요청은 이전 해석의 조건을 미지원 조건뿐 아니라 지원 조건과 직전 성공 추천의 제외 목록까지 모두 보존한다. 사용자가 명시적으로 지정한 조건만 대응 conditionSources·이전 semanticQuery의 같은 표현과 함께 제거하며, 모델이 지원 조건을 누락해도 이전 값을 유지한다. 해제와 새 조건이 함께 있고 대상이 분명하면 둘을 적용한 뒤 상한과 미지원 조건을 다시 판정한다. 조건 추가만 있으면 병합 뒤 다시 판정한다. 모든 미지원 조건이 사라지면 일반 규칙으로 검색한다.
+- 응답이 이전 해석과 같지 않거나 이전 해석이 없거나, 요청에 필드가 없는데 `CONDITION_TARGET_UNSPECIFIED`가 오는 등 요청과 맞지 않으면 chat과 recommend 모두 적용 상태를 저장하기 전에 거절한다. 두 코드의 검증은 위 네 코드의 "해석에서 계산한 최우선 코드와 같아야 한다" 검사와 별도 분기이며, 해석 동등성은 필드 순서와 무관하게 비교하되 누락과 명시한 빈 배열을 구분한다.
+- 이전 해석이 없거나 `clarify`인 상태에서 이번 요청의 해석 자체가 상한을 넘는 경우는 이 절에서 정하지 않는다.
 
 **경우별 응답**
 
