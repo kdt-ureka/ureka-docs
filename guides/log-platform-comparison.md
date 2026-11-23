@@ -1,13 +1,13 @@
 # EC2→EKS 로그 방식 비교: Loki와 CloudWatch Logs
 
-상태: **공동 선택 전 조사 초안 / 2026-11-17 / 조현우 / docs#58**
+상태: **공동 선택 전 조사 초안 / 2026-11-23 갱신 / 조현우 / docs#58**
 
 이 문서는 설치·권한 변경·로그 전송·과금 작업을 수행하지 않고 준비한 비교안이다. 현재 계정의 로그 설치 여부·로그량·할인·네트워크 비용을 직접 조회하지 않았다. 최종 선택은 준혁·규진·현우가 함께 한다.
 
 ## 1. 현재 조건과 추천안
 
 - 첫 지표 관측 대상은 EC2의 단일 k3s이고 이후 EKS로 이동한다. docs#44의 11/16 팀원 실측 보고는 t3.large 8GiB, 노드 약 3.5GiB 사용이다. 새로 측정한 값은 아니다.
-- 미게시 gitops 초안 `5e63e2a`의 Prometheus·Grafana·kube-state-metrics 예산은 memory request 합계 1GiB, limit 합계 1.75GiB다. 로그 수집기나 Loki 예산은 포함되지 않았다.
+- [EC2 GitOps 설정][G1]의 Prometheus·Grafana·kube-state-metrics 메모리는 request 합계 **1,152MiB**, limit 합계 **2,304MiB**다. 첫 관측 설치 후 [gitops#38 확인 기록][G2]의 노드 메모리 예약률은 53.6%였다. 현재 사용량과 로그 추가 후 피크는 다시 측정한다.
 - 첫 목표는 auth·content·chat·ops·recommend 등 **현재 배포된 앱 컨테이너의 stdout/stderr를 모아 시간·서비스·Pod·요청 식별자로 찾는 것**이다. 노드 시스템 로그·EKS control plane 감사 로그는 별도 범위로 결정한다.
 - 아직 일별 로그량, 서비스별 비중, 수집 후 저장 비율, 검색 빈도, EKS 노드 수를 측정하지 않았다. 아래 가격·메모리는 실측 결과가 아니다.
 
@@ -31,6 +31,8 @@ Loki를 택할 경우 소규모 monolithic부터 검토하되, 파일시스템 �
 | 우리 팀 추가 일 | Loki 자체 장애·저장·업그레이드·retention·복구까지 운영 | 요금·IAM·전송 실패/재시도·데이터량 통제 운영 |
 
 공식 적용 근거: Loki 구성·저장·보관·인증 [L1–L4], Alloy 수집 [L5], CloudWatch/Fluent Bit [C1–C4], Grafana datasource [C5].
+
+CloudWatch 첫 설치에는 로그 그룹·7일 보관 설정, 수집기의 파일 접근과 쓰기 역할, 전송 경로가 필요하다. Loki에는 이와 별도로 Loki 서버·저장소·보관 삭제·용량 경보·복구 담당이 필요하다. Alloy의 Pod API 수집을 쓰면 노드 파일 마운트 부담이 줄지만 Kubernetes API 권한과 kubelet 부하를 검증한다.
 
 ## 3. EC2에서 시작해 EKS로 옮기는 방법
 
@@ -63,8 +65,8 @@ Loki를 택할 경우 소규모 monolithic부터 검토하되, 파일시스템 �
 | Alloy 수집기(1개 가정) | 128Mi / 256Mi | 파일 위치/버퍼 지속성, API 수집 시 kubelet 부담 |
 | Fluent Bit(노드당) | 128Mi / 256Mi | 디스크 버퍼·tail 상태 DB 필요. 호스트 서비스면 Pod request가 아닌 호스트 사용량으로 추적 |
 
-- Loki+Alloy는 추가 request **640Mi**, limit **1.25GiB**를 가정한다. 현재 보고값 3.5GiB + 기존 관측 limit 1.75GiB + 로그 limit 1.25GiB = **6.5GiB**의 거친 비교다. 현재 사용량과 미래 limit을 섞은 참고 산술이므로 스케줄링·피크·안정성 보장이 아니다.
-- CloudWatch는 1노드 Fluent Bit limit 256Mi 가정 시 같은 산술이 **5.5GiB**다. 노드당 수집기이므로 EKS N노드면 request/limit도 대체로 N배에서 검토한다. 로컬 버퍼 디스크·node daemon·검색/전송 CPU도 함께 본다.
+- Loki+Alloy의 추가 메모리 가정은 request **640MiB**, limit **1,280MiB**다. Fluent Bit은 노드당 request **128MiB**, limit **256MiB**로 시작해 실측한다. EKS 노드 2대에서 Fluent Bit 두 개의 합은 request **256MiB**, limit **512MiB**다.
+- 노드 사용량 실측과 컨테이너 request/limit는 따로 비교한다. 노드 allocatable, 예약량, 평시·배포 중 메모리와 버퍼 디스크 최고치를 확인한 뒤 실제 배정량을 정한다.
 - 로그 저장 크기는 `일 로그량 × 보관일 × 저장 비율 + index/WAL/buffer/여유`로 계산한다. 실제 저장 비율은 측정한다. Prometheus PVC 5Gi와 로그용 디스크를 같은 공간으로 중복 계산하지 않는다.
 - Loki retention은 compactor 실행·삭제 지연·오브젝트 수명주기를 함께 확인한다. 파일시스템 저장은 디스크가 찼다고 자동으로 오래된 파일을 지우는 용량 상한 기능이 아니다.[L2][L3]
 - 두 방식 모두 버퍼가 꽉 차거나 원본이 rotation/Pod 삭제되면 유실될 수 있다. 버퍼 상한·재시도·drop/전송 오류 지표와 로컬 디스크 고갈 경보를 설치 설계에 포함한다.[C4]
@@ -101,6 +103,12 @@ Price List에는 별도 CloudWatch Omni 스캔 SKU도 있다. 이 표는 **일�
 
 그룹·시간 범위를 좁히고 dashboard 자동 새로고침과 반복 전체 검색을 제한한다. `limit`을 붙였다는 이유만으로 스캔 비용이 일정하거나 0이라고 보지 않는다.[C6]
 
+### EKS를 며칠만 켜는 경우
+
+EC2·EKS 로그량을 분리해 `월 유입 = EC2 일 유입 × EC2 수집일 + EKS 일 유입 × EKS 수집일`로 계산한다. EKS에서 하루 1GB씩 **5일**만 모으면 수집은 5GB다. 스캔을 10GB로 가정하고, 각 로그가 7일 보관되며 같은 30일 청구 기간에 보관 구간이 모두 들어온다면 평균 저장은 약 1.17GB이고 **EKS 로그 소계는 약 $3.91**이다. 5일은 계산 예시이며 실제 가동일과 조회량은 확인한다. EKS를 내려도 이미 저장한 로그에는 보관·이후 검색 비용이 발생할 수 있다.
+
+[현재 EKS Terraform][G3]은 사설 서브넷의 NAT Gateway 경로를 정의한다. 기존 NAT를 재사용하면 로그로 늘어나는 처리량과 해당 전송 비용을 먼저 계산한다. NAT가 꺼지는 시점은 실제 리소스 삭제로 확인한다. 인터넷 송신 없이 구성할 경우 Logs 인터페이스 엔드포인트와 자격 발급 경로(IRSA는 지역 STS, Pod Identity는 EKS Auth)를 확인한다. 인터페이스 엔드포인트는 생성된 가용 영역·시간·처리량 기준으로 계산한다.[C7][C8][C9]
+
 ### Loki 자체 운영
 
 Loki 사용료만 보고 $0으로 비교하지 않는다. 같은 보관·검색·내구성 조건에서 다음을 더한다.
@@ -122,6 +130,12 @@ Loki 사용료만 보고 $0으로 비교하지 않는다. 같은 보관·검색�
 - Grafana에서 메트릭→로그로 이동할 때 namespace/service/Pod와 시간 범위를 맞춘다. request ID 전파가 실제로 구현되지 않았다면 서비스 간 추적이 된다고 시연하지 않는다.
 
 확인할 검색 흐름은 “알림의 시간·서비스 확인 → 해당 Pod 로그 → 오류 종류/요청 식별자 필터 → 직전 배포·재시작 시각 비교”다. LogQL·Logs Insights 실제 쿼리는 선택 후 실제 필드명으로 검증한다. 현재 문서에는 실행 가능한 것처럼 보이는 가짜 앱 필드 쿼리를 넣지 않았다.
+
+### 검색 시연과 개인정보 확인
+
+[docs#74][G4] 시연은 합성 데이터로 진행한다. 앱에서 같은 요청 ID가 전파되는 경로를 확인한 뒤 요청 한 건을 보내고, 시간과 서비스 범위를 좁혀 **동일 ID가 서로 다른 두 서비스의 로그에 보이는지** 확인한다. 별도로 통제된 오류 한 건을 시간·서비스·오류 수준으로 찾아 검색 조건과 결과 화면을 문서에 남긴다. [auth 구조화 로그 #31][G5]과 대상 서비스의 ID 기록 상태를 확인하고, ID 연결이 빠진 경우 단일 서비스 검색 결과와 남은 구현을 기록한다.
+
+비밀값·개인정보는 앱에서 기록하지 않는 것을 우선하고 수집기에서도 민감 필드를 제거한다. JSON에 없는 자유 형식 메시지·예외·URL 쿼리에도 값이 들어갈 수 있으므로 구조화 필드만 제거하는 설정에 의존하지 않는다. 시험에는 실제 값 대신 합성 이메일·토큰 표식을 사용해 원본 앱 로그·수집 결과·공유 캡처를 확인한다. 열람은 팀의 지정 역할에 한정하고 7일 보관 제안은 회의에서 정한다.
 
 ## 7. 공동 결정 및 현장 검증
 
@@ -147,7 +161,7 @@ Loki 사용료만 보고 $0으로 비교하지 않는다. 같은 보관·검색�
 
 ## 공식 자료·현재 프로젝트 근거
 
-모두 2026-11-17 열람. 공식 latest 문서는 바뀔 수 있어 구현 PR에서 채택 버전으로 다시 검증한다.
+모두 2026-11-17 열람. 11/23에는 현재 GitOps·시연 이슈와 EKS 전송 경로를 추가 대조했다. 공식 latest 문서는 바뀔 수 있어 구현 PR에서 채택 버전으로 다시 검증한다.
 
 - [현재 관측 계획 docs#44](https://github.com/kdt-ureka/ureka-docs/pull/44), [상위 관측 작업 docs#39](https://github.com/kdt-ureka/ureka-docs/issues/39)
 - [L1 Loki deployment modes](https://grafana.com/docs/loki/latest/get-started/deployment-modes/)
@@ -165,3 +179,12 @@ Loki 사용료만 보고 $0으로 비교하지 않는다. 같은 보관·검색�
 - [C6 Logs Insights QL·검색 범위 권고](https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CWL_QuerySyntax.html)
 - [P1 CloudWatch 가격·리전별 과금 안내](https://aws.amazon.com/cloudwatch/pricing/)
 - [P2 AWS Price List 서울 리전 원본 JSON](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonCloudWatch/current/ap-northeast-2/index.json): 위 표의 usage type·SKU·version으로 확인
+
+[C7]: https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/cloudwatch-logs-and-interface-VPC.html
+[C8]: https://docs.aws.amazon.com/eks/latest/userguide/private-clusters.html
+[C9]: https://aws.amazon.com/privatelink/pricing/
+[G1]: https://github.com/kdt-ureka/ureka-gitops/blob/main/environments/ec2/observability/values.yaml
+[G2]: https://github.com/kdt-ureka/ureka-gitops/issues/38#issuecomment-7014533818
+[G3]: https://github.com/kdt-ureka/ureka-gitops/blob/main/infra/environments/eks/main.tf
+[G4]: https://github.com/kdt-ureka/ureka-docs/issues/74
+[G5]: https://github.com/kdt-ureka/ureka-auth/issues/31
