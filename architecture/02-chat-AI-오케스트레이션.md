@@ -39,6 +39,7 @@ URL POST /internal/v1/recommendations는 유지한다. 새 contractVersion은 re
 | conditions/finalOverrides | 현재 공개 조건 필드와 동일 검증. 누락/빈배열/명시값을 보존. GENRE 선택 장르는 conditions.genreIds로 전달 |
 | previousInterpretation | null 또는 schemaVersion=interpretation-v1, intent, filters, semanticQuery, conditionSources, effectiveConditions를 가진 검증 상태. 최대32KiB UTF-8 JSON |
 | previousConditionNoticeCode | 선택. 이전 해석을 가져온 메시지가 같은 대화에서 가장 최근에 완료된 assistant 응답이면서 CONDITION_NOTICE일 때만 chat이 보내는 안내 코드(enum 4개). 생략 허용, 명시 null 불허. 규칙은 [공통 스키마](../api/recommend-rag-v1_공통스키마.md) 2절·5.1절 |
+| previousChangeNotApplied | 선택. 가장 최근에 완료된 assistant 응답이 상한 초과 안내(CONDITION_LIMIT_EXCEEDED) 또는 대상 불명 안내(CONDITION_TARGET_UNSPECIFIED)이고 그 앞의 유효한 이전 추천·수정 해석을 복원했을 때만 chat이 보내는 JSON boolean true. `previousConditionNoticeCode`와 함께 보내지 않는다. 규칙은 [공통 스키마](../api/recommend-rag-v1_공통스키마.md) 2절·5.1절 |
 | excludedContentIds | 중복 없는 UUID. 직전 성공 추천 다음1회 제외 같은 확정 제외. 시청 이력이라는 사유만으로는 추가하지 않으며 시청 작품이라도 확정 제외 사유가 있으면 유지한다. watchedContentIds와 ID가 겹쳐도 되고 합집합으로 계산한다 |
 | watchedContentIds | 선택. chat 소유 시청 클릭 작품 ID(조건부 제외 후보). recommend가 최종 excludeWatched=true일 때만 적용. 두 목록의 합집합 최대1000, 전달 규칙은 [공통 스키마](../api/recommend-rag-v1_공통스키마.md) 2절 |
 | targetCount | 3 고정 |
@@ -55,7 +56,7 @@ URL POST /internal/v1/recommendations는 유지한다. 새 contractVersion은 re
 | RECOMMEND | 0~3개 배열 | 0건은 M1, 1~2편 shortage=true/notice, 3편 shortage=false. 후보 밖/중복 UUID·빈 이유·미지원 evidence 거절 |
 | CLARIFY | null | notice에 짧은 되묻기, 추가 자유 답변 AI 없음 |
 | OUT_OF_SCOPE | null | M3 고정 안내. TITLE_SEARCH_UNAVAILABLE은 별도 messageCode로 제목찾기 미지원 안내 |
-| CONDITION_NOTICE | null | 지원하지 않는 조건 안내(검색·선택·이유 생성 없음). 고정 문구는 chat이 messageCode로 조립. 규칙은 공통 스키마 5.1절 |
+| CONDITION_NOTICE | null | 지원하지 않는 조건, 조건 상한 초과(CONDITION_LIMIT_EXCEEDED), 대상 불명 해제(CONDITION_TARGET_UNSPECIFIED) 안내(검색·선택·이유 생성 없음). 고정 문구는 chat이 messageCode로 조립. 규칙은 공통 스키마 5.1절 |
 | TITLE_SEARCH | 후속 예약 | 현재 capabilities에서는 미지원. 제목·별칭 검색 실제 구현은 후속이며 정상0건으로 위장하지 않음 |
 
 카드 위 replyText는 chat의 고정 문구 조립이며 추천 이유·부족 안내·되묻기는 recommend 소유다. M1=조건에 맞는 작품을 찾지 못했어요. M3=콘텐츠 추천을 찾아 드리는 일만 할 수 있어요. 어떤 기분이나 상황인지 알려주세요. M5=요청 조건에 가까운 작품이에요. 화면 칩용 선택지 계산이 준비되지 않았으면 suggestedGenres=[]이며 없는 선택지를 지어내지 않는다. 외부 카드/SSE schema를 바꾸지 않고 안내 텍스트로 제공한다.
