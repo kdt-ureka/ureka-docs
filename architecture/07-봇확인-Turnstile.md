@@ -213,7 +213,7 @@ requirePassed(확인 토큰)
 | 단계 | 명령 | 무엇을 보나 | 기대 |
 |---|---|---|---|
 | ① 컴파일 | `./gradlew compileKotlin` | 코드가 번역되나 | `BUILD SUCCESSFUL` |
-| ② 봇 확인 테스트 | `./gradlew test --tests '*GuestTurnstileApiTest' --rerun` | 가짜 Cloudflare(WireMock) 답마다 201/400/503이 맞나, 메일 발송 가드 | 18개 통과 |
+| ② 봇 확인 테스트 | `./gradlew test --tests '*GuestTurnstileApiTest' --rerun` | 가짜 Cloudflare(WireMock) 답마다 201/400/503이 맞나, 메일 발송 가드 | 21개 통과 |
 | ③ 전체 테스트 | `./gradlew test --rerun` | 예전 기능이 안 깨졌나 | 전부 통과 (PR CI에서도 돈다) |
 | ④ 진짜 Cloudflare | `TURNSTILE_LIVE_TEST=true ./gradlew test --tests '*TurnstileLiveTest' --rerun` | 진짜 Cloudflare 답을 제대로 읽나 (시험용 키) | 4개 통과 |
 | ⑤ 프론트 | `pnpm vitest run src/test/bot-check.test.tsx` | 서버에 몇 번, 무엇을 보내나, 확인 창이 언제 뜨나 | 16개 통과 |
@@ -233,6 +233,7 @@ requirePassed(확인 토큰)
 | (토큰 없음 / 2048자 초과) | 400, Cloudflare 호출 0 |
 | invalid-input-response / timeout-or-duplicate / success + localhost | 400, 비회원 0명 |
 | invalid-input-secret / internal-error / HTTP 500 / 2초 지연 / 연결 끊김 / HTML | 503, 비회원 0명 |
+| 빈 응답 `{}` / success인데 hostname 없음 / success인데 hostname 빈 값 | 503, 비회원 0명 |
 | (위 실패들) | 로그에 확인 토큰·비밀키 없음 |
 | 메일: 통과 + 우리 도메인 | 202, 메일 1통 |
 | 메일: 토큰 없음 / Cloudflare 실패 | 400, 메일 0통 |
