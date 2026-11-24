@@ -4,8 +4,10 @@
 
 **봇 확인은 API 가드다.** 사이트 전체를 막지 않는다. 비용이 드는 입구를 봇이 공격하는 걸 막는다.
 
-- **서버:** 문이 세워진 API로 요청이 오면, Cloudflare에 "이 확인 토큰 진짜야?"라고 묻고 201 / 400 / 503으로 나눈다.
-- **프론트:** 그 API를 부르기 직전에 확인 창을 띄우고, 받은 확인 토큰을 요청에 같이 싣는다.
+이 문서에서 **봇 가드**는 봇 확인(`requirePassed()`)이 서 있는 API 자리를 말한다. 가드가 선 API는 Cloudflare가 "사람"이라고 확인해 준 요청만 통과시킨다.
+
+- **서버:** 봇 가드가 선 API로 요청이 오면, Cloudflare에 "이 확인 토큰 진짜야?"라고 묻고 201 / 400 / 503으로 나눈다.
+- **프론트:** 그 API를 부르기 직전에 Cloudflare 위젯으로 확인 토큰을 받아 요청에 같이 싣는다. 평소에는 화면에 아무것도 안 보이고, Cloudflare가 체크를 요구할 때만 확인 창(체크박스)이 뜬다.
 - **스위치:** 기본은 꺼져 있다. 꺼져 있으면 예전과 똑같이 동작한다.
 
 ### 적용 범위
@@ -13,14 +15,14 @@
 | 자리 | 상태 | 왜 |
 |---|---|---|
 | 비회원 토큰 발급 `POST /api/auth/v1/guest-tokens` | 구현 (스위치 꺼짐으로 배포) | 비회원을 만들 때마다 장르 추천 3회가 새로 생긴다. 반복 발급하면 Gemini 비용이 샌다 ([위협 모델](04-보안-위협모델.md) T1) |
-| 인증 메일 발송 `POST /api/auth/v1/email-verifications` | 적용 예정 (미구현) | 회원 가입의 맨 앞 문이다. 회원 대량 생성과 메일 남용(가입 안 된 주소에도 발송)을 같이 막는다 |
+| 인증 메일 발송 `POST /api/auth/v1/email-verifications` | 구현 (스위치 꺼짐으로 배포) | 회원 가입·계정 찾기의 맨 앞 문이다. 회원 대량 생성과 메일 남용(가입 안 된 주소에도 발송)을 같이 막는다 |
 
 ### 막는 것과 못 막는 것
 
 | 막는 것 | 못 막는 것 (다른 통제가 맡음) |
 |---|---|
 | 스크립트로 API를 반복 호출하는 봇 | 사람이 직접 반복하는 것 → WAF 요청 수 제한(ureka-gitops#81), 비회원 추천 전체 상한(ureka-chat#51) |
-| 다른 사이트에서 푼 확인 토큰을 가져와 쓰는 것 | 문이 없는 API. 예: 데이터 긁어 가기(크롤링) |
+| 다른 사이트에서 푼 확인 토큰을 가져와 쓰는 것 | 봇 가드가 없는 API. 예: 데이터 긁어 가기(크롤링) |
 | | 이미 만들어진 회원 계정으로 움직이는 봇 |
 
 ## 1. 개념: Turnstile은 어떻게 사람을 가려내나
@@ -41,7 +43,7 @@ Cloudflare가 auth를 먼저 부르는 일(콜백)은 없다. 항상 auth가 묻
 
 ```mermaid
 flowchart LR
-  F[화면: 문이 있는 API를 부르기 직전] --> W[확인 창 + Cloudflare 위젯]
+  F[화면: 봇 가드가 선 API를 부르기 직전] --> W[Cloudflare 위젯<br/>평소엔 안 보임, 체크 필요하면 확인 창]
   W -- 취소·위젯 실패 --> X[서버에 요청 안 감<br/>다시 시도 안내]
   W -- 확인 토큰 --> P[API 요청<br/>+ turnstileToken]
   P --> S[auth: requirePassed]
@@ -136,6 +138,7 @@ requirePassed(확인 토큰)
 | 우리 키가 틀리면? | 503 | 사용자 잘못이 아니므로 "확인 실패(400)"로 탓하지 않는다 |
 | 400이면 프론트는? | 1번만 다시 | 확인 토큰은 5분짜리라 정상 사용자도 가끔 만료된다. 무한 반복은 막는다 |
 | 503이면 프론트는? | 자동 재시도 안 함 | Cloudflare 장애 중에 요청을 늘리지 않는다 |
+| 확인 창은 언제 뜨나? | Cloudflare가 체크를 요구할 때만 | 대부분의 사용자는 아무것도 보지 않고 지나간다. 수상할 때만 체크박스를 본다 |
 
 ## 4. 스위치
 
@@ -172,27 +175,29 @@ requirePassed(확인 토큰)
 
 | 층 | 파일 | 하는 일 |
 |---|---|---|
-| auth | `token/TurnstileVerifier.kt` `requirePassed()` | 문. 꺼짐이면 통과, 토큰 없음·너무 길면 400, 아니면 Cloudflare에 묻고 `decide()` |
+| auth | `token/TurnstileVerifier.kt` `requirePassed()` | 봇 가드 본체. 꺼짐이면 통과, 토큰 없음·너무 길면 400, 아니면 Cloudflare에 묻고 `decide()` |
 | auth | `siteverify()` | Cloudflare 호출. 실패하면 `null` |
 | auth | `decide()` | **정책 4줄.** null → 503, 통과+도메인 → 통과, 우리 잘못 → 503, 나머지 → 400 |
 | auth | `config/AuthProperties.kt`, `application.yml` | `turnstile` 설정 묶음과 환경 변수 연결 |
 | auth | `common/ErrorCode.kt` | `AUTH_BOT_CHECK_FAILED(400)` |
-| 프론트 기능 | `app/api/botCheck.ts` `requestBotCheckToken()` | 확인 창을 열고 확인 토큰을 돌려준다. 사이트 키가 없으면 `null` |
+| 프론트 기능 | `app/api/botCheck.ts` `requestBotCheckToken()` | 위젯을 돌려 확인 토큰을 돌려준다. 사이트 키가 없으면 `null` |
+| 프론트 기능 | `app/api/botCheck.ts` `withBotCheck()` | 확인 토큰을 받아 요청을 보내고, 400이면 새 토큰으로 1번만 다시. 새 자리는 이걸로 감싸면 된다 |
 | 프론트 기능 | `app/api/ApiError.ts`, `queryClient.ts` | 봇 확인 오류는 "다시 시도" 종류. 화면 자동 재시도에서 뺀다 |
-| 프론트 연결 | `app/BotCheckHost.tsx` | Cloudflare 스크립트 로드, 위젯 실행, 성공·오류·취소를 기능 층에 넘김 |
-| 프론트 모양 | `components/organisms/BotCheckDialog/` | 확인 창 모양. 판단은 하지 않는다. Storybook에 있음 |
+| 프론트 연결 | `app/BotCheckHost.tsx` | Cloudflare 스크립트 로드. 위젯을 보이지 않게(`interaction-only`) 먼저 돌리고, 체크가 필요하다는 신호(`before-interactive-callback`)가 오면 확인 창 안에서 다시 돌린다 |
+| 프론트 모양 | `components/organisms/BotCheckDialog/` | 체크가 필요할 때만 뜨는 확인 창 모양. 판단은 하지 않는다. Storybook에 있음 |
 
 ### 5-2. 자리마다 붙이는 부분
 
 | 자리 | auth | 프론트 |
 |---|---|---|
 | 비회원 토큰 발급 | `TokenController.guest()`에서 기존 토큰이 없을 때만 `requirePassed()` 한 줄 | `session.ts` `ensureGuestToken()`이 `requestBotCheckToken()`을 부르고, 400이면 1번만 다시 |
+| 인증 메일 발송 | `EmailVerificationController.issue()`에서 메일을 보내기 전에 `requirePassed()` 한 줄 | `features/auth/api.ts` `sendEmailCode()`를 `withBotCheck()`로 감쌈 (가입·계정 찾기 둘 다) |
 
 새 자리에 붙일 때 바꾸는 건 **이 표에 한 줄 추가**다. 판단 로직과 확인 창은 다시 만들지 않는다.
 
 1. ureka-docs: 그 API의 요청 본문에 `turnstileToken`, 400 `AUTH_BOT_CHECK_FAILED` 줄 추가 (계약 변경이라 먼저)
 2. auth: 그 컨트롤러에서 원래 처리 전에 `requirePassed()` 한 줄 + 테스트
-3. frontend: 그 API를 부르기 직전에 `requestBotCheckToken()`, 400이면 1번만 다시 + 테스트
+3. frontend: 그 API 호출을 `withBotCheck()`로 감싸기 + 테스트
 
 ## 6. 확인 방법
 
@@ -201,10 +206,10 @@ requirePassed(확인 토큰)
 | 단계 | 명령 | 무엇을 보나 | 기대 |
 |---|---|---|---|
 | ① 컴파일 | `./gradlew compileKotlin` | 코드가 번역되나 | `BUILD SUCCESSFUL` |
-| ② 봇 확인 테스트 | `./gradlew test --tests '*GuestTurnstileApiTest' --rerun` | 가짜 Cloudflare(WireMock) 답마다 201/400/503이 맞나 | 14개 통과 |
+| ② 봇 확인 테스트 | `./gradlew test --tests '*GuestTurnstileApiTest' --rerun` | 가짜 Cloudflare(WireMock) 답마다 201/400/503이 맞나, 메일 발송 가드 | 18개 통과 |
 | ③ 전체 테스트 | `./gradlew test --rerun` | 예전 기능이 안 깨졌나 | 전부 통과 (PR CI에서도 돈다) |
 | ④ 진짜 Cloudflare | `TURNSTILE_LIVE_TEST=true ./gradlew test --tests '*TurnstileLiveTest' --rerun` | 진짜 Cloudflare 답을 제대로 읽나 (시험용 키) | 4개 통과 |
-| ⑤ 프론트 | `pnpm vitest run src/test/bot-check.test.tsx` | 서버에 몇 번, 무엇을 보내나 | 12개 통과 |
+| ⑤ 프론트 | `pnpm vitest run src/test/bot-check.test.tsx` | 서버에 몇 번, 무엇을 보내나, 확인 창이 언제 뜨나 | 16개 통과 |
 
 - `--rerun`: 코드가 안 바뀌면 Gradle이 지난 결과를 다시 쓴다. 진짜로 다시 돌리려면 붙인다.
 - 결과 화면: `build/reports/tests/test/index.html`. 마지막에 돌린 테스트만 보인다(매번 덮어씀).
@@ -212,7 +217,7 @@ requirePassed(확인 토큰)
 
 ### 6-1. 테스트가 확인하는 것
 
-**auth `GuestTurnstileApiTest`** — 가짜 Cloudflare 답을 골라 넣고, 실제 서버에 `POST /guest-tokens`를 보낸다.
+**auth `GuestTurnstileApiTest`** — 가짜 Cloudflare 답을 골라 넣고, 실제 서버에 `POST /guest-tokens`와 `POST /email-verifications`를 보낸다. 판단(`decide()`)은 비회원 발급으로 모두 시험하고, 메일 발송은 가드가 메일보다 먼저 서는지만 본다.
 
 | 가짜 Cloudflare 답 | 기대 |
 |---|---|
@@ -222,6 +227,9 @@ requirePassed(확인 토큰)
 | invalid-input-response / timeout-or-duplicate / success + localhost | 400, 비회원 0명 |
 | invalid-input-secret / internal-error / HTTP 500 / 2초 지연 / 연결 끊김 / HTML | 503, 비회원 0명 |
 | (위 실패들) | 로그에 확인 토큰·비밀키 없음 |
+| 메일: 통과 + 우리 도메인 | 202, 메일 1통 |
+| 메일: 토큰 없음 / Cloudflare 실패 | 400, 메일 0통 |
+| 메일: Cloudflare 500 | 503, 메일 0통 |
 
 **auth `TurnstileLiveTest`** — 진짜 Cloudflare에 시험용 비밀키로 묻는다. 자리와 상관없이 `requirePassed()`만 부른다.
 
@@ -243,6 +251,11 @@ requirePassed(확인 토큰)
 | 503 | 다시 안 보냄 |
 | 위젯 오류 / 취소 | 서버에 0번 |
 | 봇 확인 오류 | 화면 자동 재시도 안 함 |
+| 위젯이 바로 통과 | 확인 창 없이 발급 |
+| 위젯이 체크를 요구 | 그때 확인 창이 뜨고, 체크한 토큰으로 발급 |
+| 메일 발송: 키 없음 / 키 있음 | 이메일만 / 이메일 + 확인 토큰 |
+| 메일 발송: 400 → 400 | 새 토큰으로 1번만 더, 그다음 오류 |
+| 메일 발송: 창 취소 | 메일 요청 0번 |
 | 코드 검사 | `guest-tokens`를 부르는 곳은 `session.ts` 하나 |
 
 다른 자리에 붙이면 같은 표를 그 API 기준으로 하나 더 만든다.
@@ -262,7 +275,7 @@ requirePassed(확인 토큰)
 2. **ureka-auth** 병합. 스위치 꺼진 채로 배포 → 예전과 같은지 확인
 3. **ureka-frontend** 병합. 사이트 키가 들어간 이미지 배포 → 확인 창이 뜨지만, 서버가 꺼져 있으니 그냥 발급됨
 4. 운영 Secret·환경 변수 넣고 **`TURNSTILE_ENABLED=true`**
-5. 비회원으로 추천 주소에 직접 들어가 201, 토큰 없이 `curl`로 400 확인
+5. 비회원으로 추천 주소에 직접 들어가 201, 가입 화면에서 인증 메일 202, 토큰 없이 `curl`로 400 확인
 
 ### 부탁할 것
 
@@ -276,8 +289,8 @@ requirePassed(확인 토큰)
 
 | 증상 | 먼저 볼 곳 | 바로 할 일 |
 |---|---|---|
-| 문이 있는 API가 전부 400 | 프론트 이미지에 사이트 키가 들어갔나. 허용 도메인이 실제 도메인과 같나 | `TURNSTILE_ENABLED=false`로 끄기 |
-| 문이 있는 API가 전부 503 | auth 로그의 siteverify 오류 종류. 비밀키가 맞나, Cloudflare 상태 | 끄기 |
+| 봇 가드가 선 API가 전부 400 | 프론트 이미지에 사이트 키가 들어갔나. 허용 도메인이 실제 도메인과 같나 | `TURNSTILE_ENABLED=false`로 끄기 |
+| 봇 가드가 선 API가 전부 503 | auth 로그의 siteverify 오류 종류. 비밀키가 맞나, Cloudflare 상태 | 끄기 |
 | auth가 안 뜸 | 켰는데 비밀키·허용 도메인이 비었나 (시작 시 오류 메시지) | 값 채우거나 끄기 |
 | 확인 창이 안 닫힘 / 안 뜸 | 브라우저 콘솔, 광고 차단, Cloudflare 스크립트 로드 | 사용자에게 "다시 시도" 안내가 나오는지 확인 |
 
@@ -294,4 +307,4 @@ requirePassed(확인 토큰)
 | 확인 토큰 | 위젯이 주는 1회용 값 (`turnstileToken`) |
 | siteverify | auth가 확인 토큰을 검사하는 Cloudflare API |
 | fail-closed | 확인을 못 하면 막는 방식 |
-| 문(가드) | `requirePassed()`를 부르는 자리. 봇 확인이 작동하는 API |
+| 봇 가드 | `requirePassed()`를 부르는 자리. 봇 확인이 작동하는 API |
