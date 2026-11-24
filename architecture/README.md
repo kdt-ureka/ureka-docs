@@ -9,6 +9,7 @@
 | [04-카나리-배포.md](04-카나리-배포.md) | 카나리 배포 개념 설명 (docs#70). 우리 구조, Service, Argo CD·Rollouts, Terraform과 YAML, 차트, 사람이/알아서 되돌리기, 정한 것. 처음 보는 팀원용 |
 | [05-NetworkPolicy-작업계획.md](05-NetworkPolicy-작업계획.md) | EC2 dev NetworkPolicy 작업 계획과 결과 (gitops#39·#40·#41). 열린 길 15개, 시험 방법과 11/19 결과, 남은 일 |
 | [06-카나리-작업계획.md](06-카나리-작업계획.md) | auth 카나리 작업 계획 (gitops#47 → Prometheus 연결 → #48). 바꿀 파일, 순서, 확인, 실패 기준, 되돌리기, 정할 것 |
+| [07-봇확인-Turnstile.md](07-봇확인-Turnstile.md) | 봇 확인(Cloudflare Turnstile) 기능과 적용 범위 (auth#44 + 프론트). 비회원 발급(구현)·인증 메일 발송(구현). 개념, 토큰 두 개, 에러 처리, 스위치, 확인 방법, 잘못되면, 정할 것 |
 
 - [chat AI 오케스트레이션](02-chat-AI-오케스트레이션.md): 2026-11-16 추천 전체는 recommend, chat은 접수·저장·SSE·페르소나 생성AI. 일반 대화AI 제거. 전체 15초·호출별 시도 규칙.
 
