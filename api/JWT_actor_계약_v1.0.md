@@ -201,7 +201,7 @@ actor_id = claims["actor_id"]
 
 ## 7. actor
 
-이용 주체(actor)는 회원·비회원을 가리지 않는 소유자 ID다. 채팅이 대화·한도·멱등키를 이 ID로 묶으므로 비회원도 계정 없이 자기 데이터를 가질 수 있다. 저장 위치는 `auth.actors`(ERD v1.1).
+이용 주체(actor)는 회원·비회원을 가리지 않는 소유자 ID다. chat은 대화·한도·멱등키를 이 ID로 묶는다. 신규 장르 추천과 AI 추천 채팅은 회원 토큰(`typ=access`)을 요구하며, guest actor는 비회원이 이용 가능한 기능과 기존 데이터 정리에 사용한다. 저장 위치는 `auth.actors`(ERD v1.1).
 
 ### 생성 시점
 
