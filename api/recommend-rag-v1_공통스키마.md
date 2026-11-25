@@ -45,7 +45,7 @@ chat은 `CONDITION_LIMIT_EXCEEDED`와 `CONDITION_TARGET_UNSPECIFIED` 응답을 `
 
 recommend는 `previousChangeNotApplied`가 있을 때 `requestKind=GENRE`, `previousInterpretation=null`, intent가 recommend 또는 refine이 아닌 이전 해석, 명시 null·`false`·`true`가 아닌 값, `previousConditionNoticeCode`와의 동시 전송을 `400 COMMON_INVALID_INPUT`으로 거절한다. 값이 JSON boolean `true`인지는 입력 원문 기준으로 확인한다(숫자 `1`·`1.0`을 불린으로 변환해 받지 않는다). 이 필드가 있으면 이전 해석의 조건을 모두 보존하는 규칙은 5.1절이다.
 
-PublicConditions의 허용 속성은 genreIds/situationIds/moodIds(UUID[]), minRuntimeMinutes/maxRuntimeMinutes(정수0~600), excludeWatched(boolean)뿐이다. 이 객체의 속성에 명시 null은 허용하지 않는다. 최소/최대가 둘 다 있으면 min<=max. 누락은 유지·빈배열은 해제다. GENRE는 conditions.genreIds에 유효한 장르 UUID3개 이상을 포함한다. 최소 개수는 카탈로그/중복 검증 이후 센다.
+PublicConditions의 허용 속성은 genreIds/situationIds/moodIds(UUID[]), minRuntimeMinutes/maxRuntimeMinutes(정수0~600), excludeWatched(boolean)뿐이다. 이 객체의 속성에 명시 null은 허용하지 않는다. 최소/최대가 둘 다 있으면 min<=max. 누락은 유지·빈배열은 해제다. GENRE는 conditions.genreIds에 유효한 장르 UUID3개 이상을 포함한다. 최소 개수는 카탈로그/중복 검증 이후 센다. GENRE의 최종 유효 장르는 `finalOverrides.genreIds`가 있으면 그 목록, 생략하면 `conditions.genreIds`를 유지한 값이다(상황·기분만 최종 수정해도 장르는 유지한다). 이 개수가 3개 미만이면(빈 배열 포함) 실제 검색 경로에서 해석·임베딩·검색을 부르기 전에 400 `COMMON_INVALID_INPUT`으로 끝낸다. 화면 선택 목록의 3개 이상 규칙과 UUID·카탈로그 검증은 따로 적용하며, 중복·미등록 ID는 조용히 빼고 세지 않고 거절한다. 장르 조건 없이 검색으로 넘기지 않기 위해서다(recommend #55, 박준우 님 동의). 상황·기분은 조건 필터가 아니라 검색 문장에 쓰고, 응답의 `effectiveConditions`에도 남는다.
 
 ### 시청 제외와 시청 목록 전달
 
