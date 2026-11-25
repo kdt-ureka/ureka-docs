@@ -100,6 +100,33 @@ recommend-rag-v1로 직접 전환한다. search-v2 병행·설정만 롤백·1�
 
 계약 PR→리뷰/병합→Notion 현행 동기화→양 서비스 구현/모의시험→content 의존성 준비→실제 통합·평가v4 동일11개 기준 재실행 순서다. 평가 원본/루브릭/프롬프트/데이터/모델 버전 없으면 과거 수치로 합격 대체하지 않는다. Notion 수정 시 맨 아래 날짜·변경내역·docs PR 링크를 기록하며 실험 PDF 원문은 이력으로 보존한다.
 
+## 7. DB/SQS 요청 전달과 첫 EKS 비교
+
+적용 범위는 [chat #39](https://github.com/kdt-ureka/ureka-chat/issues/39)의 첫 EKS 비교다. 기본은 DB 폴링이다. 로컬·kind·EC2는 DB 모드를 유지하며, EKS의 API와 worker는 하나의 배포 values에서 같은 모드를 받는다. SQS 장애가 모드를 자동 변경하지 않는다. 요청 상태, 멱등성, 사용량, 결과와 최초 접수 기준 15초 기한은 DB가 관리한다. 큐 대기와 발행 재시도도 같은 기한에 포함한다.
+
+### 큐와 발행
+
+- Standard 큐를 사용한다. 수신 대기 20초, visibility timeout 30초, 최대 수신 3회 후 DLQ, 본 큐 보관 1시간, DLQ 보관 4일, SSE-SQS를 초기값으로 제안한다. 큐 메시지는 `eventVersion`, `chatRequestId`, `enqueuedAt`만 담는다. 최초 이벤트 버전은 정수 `1`, 요청 ID는 canonical UUID, 발행 시각은 UTC RFC 3339로 제안한다.
+- SQS 모드에서 chat 요청·차감과 전용 outbox의 발행 대기 기록을 같은 DB 트랜잭션에 저장한다. outbox는 요청 ID별 한 행을 두고 시도 횟수, 다음 시도 시각, 미발행·종료 상태를 관리한다. API의 발행 루프가 DB 점유로 경쟁을 제어하며 worker는 수신·처리한다. 기존 요청 테이블만 스캔하면 발행 실패와 아직 수신되지 않은 발행 완료를 구별하기 어려우므로 전용 outbox를 사용한다.
+- 최초 발행을 포함해 최대 5회로 제한한다. 실패 후 초기 간격은 0.2·0.5·1·2초에 지터를 적용하는 안으로 검토한다. 각 시도는 최초 기한의 남은 시간 안에서만 수행하고, 횟수를 소진하면 추가 발행 없이 기한까지 유지한다. API 발행 루프가 기한이 지난 미발행 요청의 기존 만료 실패를 조건부로 확정한다. 성공한 outbox 행은 삭제하고 만료·실패 행은 1시간 보존한 뒤 maintenance가 정리한다.
+- SQS 발행 성공 뒤 DB 기록 전에 API가 종료되면 같은 요청을 다시 발행할 수 있다. worker는 DB의 요청 상태·기한·lease로 중복 실행을 막는다. 종료된 요청의 메시지와 다른 worker의 유효한 lease가 있는 중복 메시지는 삭제한다. 기한이 지난 처리 중 요청은 기존 만료 상태 확정 후 삭제하며, AI를 호출하거나 다시 차감하지 않는다. 일시적인 DB 오류는 메시지를 남겨 재전달을 허용한다.
+- 첫 비교에서는 기존 chat worker 복구 정책을 유지하는 것을 제안한다. **아직 점유되지 않은 요청**은 outbox가 최초 기한 안에 발행을 복구한다. **점유 후 worker가 종료된 요청**은 lease 만료 후 기존 오류로 실패 확정하고 AI를 재호출하지 않는다. AI 호출 전 종료를 기한 안에 복구하는 기능과 이를 위한 lease·호출 시작 기록은 후속 검토로 둔다. DLQ 재처리는 운영자가 수행하며 기한·차감 정책은 동일하다.
+
+### 상태 확인과 검증
+
+- 큐 접근은 SQS 모드 시작 시 확인한다. 주기적인 readiness와 worker liveness는 SQS에 의존하지 않는다. API는 대상 큐의 SendMessage·GetQueueAttributes, worker는 ReceiveMessage·DeleteMessage·ChangeMessageVisibility·GetQueueAttributes 권한을 각각 가진다.
+- chat은 발행 실패, 재전달, 큐 대기 시간, 미발행 outbox 건수와 가장 오래된 미발행 항목의 나이를 기록한다. CN은 큐 깊이·최고 대기 시간·DLQ와 outbox 지표를 알림에 연결한다. long polling은 maintenance와 종료 절차를 지연시키지 않아야 한다.
+- 모의 검증에서는 발행 실패, 발행 직후 API 종료, 중복·만료, worker 종료를 재현한다. DB 상태와 SSE, 메시지 삭제·재전달, 외부 호출·차감 횟수를 각각 확인한다. 같은 부하에서 DB/SQS의 요청 발견 지연, 전체 응답 시간, 15초 초과율, 누락·중복, DB 부하와 비용을 비교한다. 비교 부하와 합격 기준은 EKS 시험 전에 정한다.
+
+### EKS 시험 전환과 롤백
+
+1. 사용자 없는 시간에 기존 `paid_call_control.paused`를 켠다. 신규 유료 요청은 503을 받고, 대기 중 작업의 신규 외부 호출도 차단될 수 있다. 장르 추천과 페르소나 생성에도 영향을 준다. 처리 중 0은 기존 요청이 성공 또는 실패로 마감됐음을 뜻한다.
+2. 처리 중 요청과 미발행 outbox가 0인지 확인한다. 남은 큐 메시지가 있다면 대응 요청이 종료됐거나 만료됐는지 확인한다. 전환 전 outbox migration과 큐·IAM을 확인한다.
+3. API와 worker를 같은 모드로 재시작한다. 중단 상태에서 큐 권한과 메시지 전달 경로를 확인한 뒤, 스위치를 해제하고 실제 접수·처리 스모크를 실행한다.
+4. 롤백도 같은 중단·확인 절차로 반대로 진행한다. 예외적으로 기한이 남은 DB 요청은 유효한 lease를 빼앗지 않고 기존 DB 방식으로 처리한다. 기한이 지난 잔여 메시지는 본 큐 보관 기간과 DLQ 운영 절차에 따라 정리한다.
+
+관련 협의는 [CN 추가 제안](https://github.com/kdt-ureka/ureka-chat/issues/39#issuecomment-7154369815)과 [GitOps 큐·DLQ](https://github.com/kdt-ureka/ureka-gitops/issues/53), [비교 시험](https://github.com/kdt-ureka/ureka-gitops/issues/55), [IRSA](https://github.com/kdt-ureka/ureka-gitops/issues/63)를 따른다.
+
 ## 수정내역
 
 2026-11-16 박준우(AI) 결정·docs#48 리뷰 반영: 구현 담당 분리, recommend 전용 마감/예약 설정 정의, rag-v1 직접 전환·이미지 복귀, 공통 스키마와 content 미확정 중 진행 경계 명시.
