@@ -10,6 +10,8 @@
 - 주 (2026-11-19, 이슈 #88, PR #89에서 박준우·나종원 동의): 확장 검색에서는 점수의 세 항(의미·인지도·취향)을 content의 검색 함수 v2 안에서 계산하고, recommend는 선호 장르·시대를 입력으로 넘긴 뒤 함수가 돌려준 순서를 사용한다. 상세는 [검색 함수 v2 인터페이스 정의서](../db/erd-v1.1/17_검색함수_v2_인터페이스_정의서.md) 2절에 있다. v2 함수는 아직 구현되지 않았다.
 - recommend → content 읽기 전용 호출: recommend는 해석 입력용으로 화면 선택지 UUID(장르·상황·기분)를 이름으로 바꾸기 위해 content 공개 API `API-CONTENT-001`(GET `/api/content/v1/catalogs`, 인증 없음)을 호출한다. 사용자 정보·대화 내용은 보내지 않는다. 호출은 recommend 전용 마감 안에서만 하고 일반 HTTP 호출과 같이 자동 재시도하지 않으며, 실패하면 의존성 오류 503으로 처리한다. 응답은 recommend가 짧게 캐시할 수 있다. 이 호출은 선택지 이름 조회이며 검색 DB 접근이 아니다. 배포에서는 recommend → content 통신 허용과 recommend의 content 주소 설정이 필요하다.
 
+2026-11-25 정책 결정. chat은 자연어 추천 상담(CHAT)과 장르 추천(GENRE) 모두에서 회원 토큰을 요구한다. 유효한 비회원 토큰으로 요청하면 접수·한도 차감·recommend 호출 전에 403 `AUTH_FORBIDDEN`을 반환한다. 프런트는 비회원의 추천 진입을 로그인 안내로 연결한다.
+
 추천 상담: chat 접수 → recommend 해석 → 검색 전 hard filter → 의미검색100·재정렬 → 관련도10+유명작5 → 생성·검증·필요시 보충 → chat 상세 결합·검증 → 저장 commit → result/done.
 서비스 밖 요청: recommend OUT_OF_SCOPE → chat 고정 M3 → 저장/SSE. chat 자유 답변 AI는 호출하지 않는다. 입력창·메시지 API·대화 이력은 추천 상담용으로 유지한다. 시스템 장르 추천은 유지하고 GENRE 모드에서 해석을 생략한다.
 커스텀 페르소나는 기존 공개 API에서 chat AI로 생성한다. INT-REC-002는 구 계약이며 새 경로에서는 호출하지 않는다. 페르소나 지침을 recommend에 보내지 않고 자유 말투로 추천 사실을 바꾸지 않는다.
@@ -39,6 +41,7 @@ URL POST /internal/v1/recommendations는 유지한다. 새 contractVersion은 re
 | conditions/finalOverrides | 현재 공개 조건 필드와 동일 검증. 누락/빈배열/명시값을 보존. GENRE 선택 장르는 conditions.genreIds로 전달 |
 | previousInterpretation | null 또는 schemaVersion=interpretation-v1, intent, filters, semanticQuery, conditionSources, effectiveConditions를 가진 검증 상태. 최대32KiB UTF-8 JSON |
 | previousConditionNoticeCode | 선택. 이전 해석을 가져온 메시지가 같은 대화에서 가장 최근에 완료된 assistant 응답이면서 CONDITION_NOTICE일 때만 chat이 보내는 안내 코드(enum 4개). 생략 허용, 명시 null 불허. 규칙은 [공통 스키마](../api/recommend-rag-v1_공통스키마.md) 2절·5.1절 |
+| previousChangeNotApplied | 선택. 가장 최근에 완료된 assistant 응답이 상한 초과 안내(CONDITION_LIMIT_EXCEEDED) 또는 대상 불명 안내(CONDITION_TARGET_UNSPECIFIED)이고 그 앞의 유효한 이전 추천·수정 해석을 복원했을 때만 chat이 보내는 JSON boolean true. `previousConditionNoticeCode`와 함께 보내지 않는다. 규칙은 [공통 스키마](../api/recommend-rag-v1_공통스키마.md) 2절·5.1절 |
 | excludedContentIds | 중복 없는 UUID. 직전 성공 추천 다음1회 제외 같은 확정 제외. 시청 이력이라는 사유만으로는 추가하지 않으며 시청 작품이라도 확정 제외 사유가 있으면 유지한다. watchedContentIds와 ID가 겹쳐도 되고 합집합으로 계산한다 |
 | watchedContentIds | 선택. chat 소유 시청 클릭 작품 ID(조건부 제외 후보). recommend가 최종 excludeWatched=true일 때만 적용. 두 목록의 합집합 최대1000, 전달 규칙은 [공통 스키마](../api/recommend-rag-v1_공통스키마.md) 2절 |
 | targetCount | 3 고정 |
@@ -55,7 +58,7 @@ URL POST /internal/v1/recommendations는 유지한다. 새 contractVersion은 re
 | RECOMMEND | 0~3개 배열 | 0건은 M1, 1~2편 shortage=true/notice, 3편 shortage=false. 후보 밖/중복 UUID·빈 이유·미지원 evidence 거절 |
 | CLARIFY | null | notice에 짧은 되묻기, 추가 자유 답변 AI 없음 |
 | OUT_OF_SCOPE | null | M3 고정 안내. TITLE_SEARCH_UNAVAILABLE은 별도 messageCode로 제목찾기 미지원 안내 |
-| CONDITION_NOTICE | null | 지원하지 않는 조건 안내(검색·선택·이유 생성 없음). 고정 문구는 chat이 messageCode로 조립. 규칙은 공통 스키마 5.1절 |
+| CONDITION_NOTICE | null | 지원하지 않는 조건, 조건 상한 초과(CONDITION_LIMIT_EXCEEDED), 대상 불명 해제(CONDITION_TARGET_UNSPECIFIED) 안내(검색·선택·이유 생성 없음). 고정 문구는 chat이 messageCode로 조립. 규칙은 공통 스키마 5.1절 |
 | TITLE_SEARCH | 후속 예약 | 현재 capabilities에서는 미지원. 제목·별칭 검색 실제 구현은 후속이며 정상0건으로 위장하지 않음 |
 
 카드 위 replyText는 chat의 고정 문구 조립이며 추천 이유·부족 안내·되묻기는 recommend 소유다. M1=조건에 맞는 작품을 찾지 못했어요. M3=콘텐츠 추천을 찾아 드리는 일만 할 수 있어요. 어떤 기분이나 상황인지 알려주세요. M5=요청 조건에 가까운 작품이에요. 화면 칩용 선택지 계산이 준비되지 않았으면 suggestedGenres=[]이며 없는 선택지를 지어내지 않는다. 외부 카드/SSE schema를 바꾸지 않고 안내 텍스트로 제공한다.

@@ -511,7 +511,7 @@ CREATE INDEX app_conversations_idx_2 ON chat.conversations (actor_id, updated_at
 
 **처리·삭제/시행 규칙**
 
-- 같은 actor/persona당1개. CUSTOM은 요청 회원의 소유 페르소나인지 확인. guest는 SYSTEM만 허용.
+- 같은 actor/persona당1개. CUSTOM은 요청 회원의 소유 페르소나인지 확인한다. 신규 추천 채팅 대화는 회원에게만 생성한다. 기존 GUEST 대화의 소유권과 만료 정리에는 actor를 계속 사용한다.
 - 사용자는 페르소나별 대화를 삭제할 수 있다. 처리 중 요청이 있으면 거절하고, 삭제 시 메시지·채팅 요청·대화에 연결된 추천을 함께 지우며 관련 멱등 키를 INVALIDATED로 바꾼다. 일일 사용량은 유지한다.
 
 ### chat.daily_message_usage — KST 날짜·사용 종류별 일일 사용량
@@ -523,7 +523,7 @@ DB: `chat_db` · v0.0.18 전체 속성 계승 + 명시된 통합명 변경
 | actor_id | UUID | N | 명시 입력 | 한도 적용 주체 |
 | usage_date | DATE | N | 명시 입력 | 접수 시각을 Asia/Seoul로 변환한 날짜 |
 | usage_kind | TEXT | N | 'CHAT' | CHAT / GENRE_RECOMMENDATION |
-| daily_limit | INTEGER | N | 명시 입력 | 생성 시 운영값 사본. CHAT GUEST3/MEMBER30, GENRE_RECOMMENDATION GUEST3/MEMBER10 |
+| daily_limit | INTEGER | N | 명시 입력 | 생성 시 운영값 사본. 회원 CHAT 30, GENRE_RECOMMENDATION 10. 비회원 추천·채팅의 신규 차감 없음 |
 | used_count | INTEGER | N | 0 | 접수한 요청 수. 실패해도 줄이지 않음 |
 | updated_at | TIMESTAMPTZ | N | CURRENT_TIMESTAMP | 마지막 차감 시각 |
 
