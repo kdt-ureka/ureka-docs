@@ -102,7 +102,7 @@ recommend-rag-v1로 직접 전환한다. search-v2 병행·설정만 롤백·1�
 
 ## 7. DB/SQS 요청 전달과 첫 EKS 비교
 
-적용 범위는 [chat #39](https://github.com/kdt-ureka/ureka-chat/issues/39)의 첫 EKS 비교다. 기본은 DB 폴링이다. 로컬·kind·EC2는 DB 모드를 유지하며, EKS의 API와 worker는 하나의 배포 values에서 같은 모드를 받는다. SQS 장애가 모드를 자동 변경하지 않는다. 요청 상태, 멱등성, 사용량, 결과와 최초 접수 기준 15초 기한은 DB가 관리한다. 큐 대기와 발행 재시도도 같은 기한에 포함한다.
+적용 범위는 [chat #39](https://github.com/kdt-ureka/ureka-chat/issues/39)의 첫 EKS 비교다. 기본은 DB 폴링이다. 로컬·kind·EC2는 DB 모드를 유지하며, EKS의 API와 worker 두 workload는 같은 모드로 배포한다. GitOps의 두 values 파일은 CN 검사에서 일치 여부를 확인한다. SQS 장애가 모드를 자동 변경하지 않는다. 요청 상태, 멱등성, 사용량, 결과와 최초 접수 기준 15초 기한은 DB가 관리한다. 큐 대기와 발행 재시도도 같은 기한에 포함한다.
 
 ### 큐와 발행
 
@@ -111,6 +111,12 @@ recommend-rag-v1로 직접 전환한다. search-v2 병행·설정만 롤백·1�
 - 최초 발행을 포함해 최대 5회로 제한한다. 실패 후 초기 간격은 0.2·0.5·1·2초에 지터를 적용하는 안으로 검토한다. 각 시도는 최초 기한의 남은 시간 안에서만 수행하고, 횟수를 소진하면 추가 발행 없이 기한까지 유지한다. API 발행 루프가 기한이 지난 미발행 요청의 기존 만료 실패를 조건부로 확정한다. 성공한 outbox 행은 삭제하고 만료·실패 행은 1시간 보존한 뒤 maintenance가 정리한다.
 - SQS 발행 성공 뒤 DB 기록 전에 API가 종료되면 같은 요청을 다시 발행할 수 있다. worker는 DB의 요청 상태·기한·lease로 중복 실행을 막는다. 종료된 요청의 메시지와 다른 worker의 유효한 lease가 있는 중복 메시지는 삭제한다. 기한이 지난 처리 중 요청은 기존 만료 상태 확정 후 삭제하며, AI를 호출하거나 다시 차감하지 않는다. 일시적인 DB 오류는 메시지를 남겨 재전달을 허용한다.
 - 첫 비교에서는 기존 chat worker 복구 정책을 유지하는 것을 제안한다. **아직 점유되지 않은 요청**은 outbox가 최초 기한 안에 발행을 복구한다. **점유 후 worker가 종료된 요청**은 lease 만료 후 기존 오류로 실패 확정하고 AI를 재호출하지 않는다. AI 호출 전 종료를 기한 안에 복구하는 기능과 이를 위한 lease·호출 시작 기록은 후속 검토로 둔다. DLQ 재처리는 운영자가 수행하며 기한·차감 정책은 동일하다.
+
+### 메시지를 받지 못한 요청의 만료 마감
+
+SQS worker의 DB maintenance는 메시지 수신과 독립적으로 반복 실행한다. 메시지가 DLQ로 이동하거나 유실돼도 최초 기한이 지난 `PROCESSING` 요청을 기존 만료 오류인 `FAILED / AI_TIMEOUT`으로 확정한다. 원래 기한과 유효 lease를 조건으로 검사하며, 완료·실패 상태를 덮어쓰지 않는다. 요청 실패 상태와 멱등 결과를 한 트랜잭션에서 갱신한다. AI 재호출·재차감·기한 연장은 하지 않는다.
+
+API 발행 루프는 기한이 지난 미발행 요청을 마감할 수 있다. 두 주기가 겹쳐도 DB 조건부 갱신과 행 잠금으로 요청을 한 번만 마감한다. 큐 메시지를 전달하지 않은 만료 시험에서 SSE 오류와 상태 조회가 같은 결과를 보이는지 검증한다.
 
 ### 상태 확인과 검증
 
@@ -121,11 +127,18 @@ recommend-rag-v1로 직접 전환한다. search-v2 병행·설정만 롤백·1�
 ### EKS 시험 전환과 롤백
 
 1. 사용자 없는 시간에 기존 `paid_call_control.paused`를 켠다. 신규 유료 요청은 503을 받고, 대기 중 작업의 신규 외부 호출도 차단될 수 있다. 장르 추천과 페르소나 생성에도 영향을 준다. 처리 중 0은 기존 요청이 성공 또는 실패로 마감됐음을 뜻한다.
-2. 처리 중 요청과 미발행 outbox가 0인지 확인한다. 남은 큐 메시지가 있다면 대응 요청이 종료됐거나 만료됐는지 확인한다. 전환 전 outbox migration과 큐·IAM을 확인한다.
-3. API와 worker를 같은 모드로 재시작한다. 중단 상태에서 큐 권한과 메시지 전달 경로를 확인한 뒤, 스위치를 해제하고 실제 접수·처리 스모크를 실행한다.
-4. 롤백도 같은 중단·확인 절차로 반대로 진행한다. 예외적으로 기한이 남은 DB 요청은 유효한 lease를 빼앗지 않고 기존 DB 방식으로 처리한다. 기한이 지난 잔여 메시지는 본 큐 보관 기간과 DLQ 운영 절차에 따라 정리한다.
+2. 신규 접수를 막은 상태에서 DB를 기준으로 아래 두 수가 모두 0인지 확인한다. 값이 남으면 정상 전환을 중단하고 원래 모드에서 종료 또는 만료 마감을 기다린다. SQS의 근사 메시지 수는 보조 관측이다. 잔여 메시지는 대응 DB 요청이 종료됐는지 확인한다. DB → SQS 전환 전 outbox migration과 큐·IAM을 확인한다.
 
-관련 협의는 [CN 추가 제안](https://github.com/kdt-ureka/ureka-chat/issues/39#issuecomment-7154369815)과 [GitOps 큐·DLQ](https://github.com/kdt-ureka/ureka-gitops/issues/53), [비교 시험](https://github.com/kdt-ureka/ureka-gitops/issues/55), [IRSA](https://github.com/kdt-ureka/ureka-gitops/issues/63)를 따른다.
+   ```sql
+   SELECT count(*) FROM chat.chat_requests WHERE status = 'PROCESSING';
+   SELECT count(*) FROM chat.chat_outbox WHERE expired_at IS NULL;
+   ```
+
+   두 번째 질의는 첫 EKS 시험의 outbox 구현에서 아직 발행되지도 만료로 정리되지도 않은 행을 센다. 마이그레이션으로 테이블을 만든 뒤 확인한다.
+3. API와 worker를 같은 모드로 재시작한다. 중단 상태에서 큐 권한과 메시지 전달 경로를 확인한 뒤, 스위치를 해제하고 실제 접수·처리 스모크를 실행한다.
+4. 정상 롤백도 같은 0건 기준을 적용한다. **긴급 SQS → DB 롤백에서만** SQS 장애로 정상 배수가 불가능하고 운영자가 전환을 승인한 경우, 신규 접수를 막고 SQS worker와 API 발행 루프가 모두 종료된 것을 확인한 뒤 DB worker에 남은 요청을 인계할 수 있다. 기한이 남은 미점유 요청만 기존 방식으로 실행한다. 유효 lease는 빼앗지 않으며, 이미 점유된 요청에는 기존 실패 마감 정책을 적용한다. 기한이 지난 요청은 AI 호출 없이 마감한다. 전환 전후 요청 ID와 상태를 대조하고, 미발행 outbox와 잔여 큐 메시지는 DB 최종 상태에 따라 정리한다. 최초 기한과 차감은 보존한다. 이 예외를 DB → SQS 전환에 적용하지 않는다.
+
+관련 협의는 [CN 후속 검토](https://github.com/kdt-ureka/ureka-chat/issues/39#issuecomment-7155948001)와 [CN 추가 제안](https://github.com/kdt-ureka/ureka-chat/issues/39#issuecomment-7154369815)과 [GitOps 큐·DLQ](https://github.com/kdt-ureka/ureka-gitops/issues/53), [비교 시험](https://github.com/kdt-ureka/ureka-gitops/issues/55), [IRSA](https://github.com/kdt-ureka/ureka-gitops/issues/63)를 따른다.
 
 ## 수정내역
 
