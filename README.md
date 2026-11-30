@@ -47,6 +47,8 @@ Ureka(kdt-ureka) 서비스 전체가 함께 따르는 **공통 기준 문서**�
 | [guides/](guides/) | 공통 가이드: [이슈·프로젝트 관리](guides/이슈와-프로젝트-관리.md), [개발 시작](guides/dev-start.md), [Docker](guides/ai-docker-guide.md), 로컬 실행: [MSA와 ureka-local](guides/MSA와-ureka-local.md), [로컬 도커](guides/로컬-도커-실행.md), [완전 로컬](guides/완전-로컬-실행.md) | |
 | [conventions/](conventions/) | 브랜치·커밋·PR 규칙, 코딩 컨벤션 | 코딩 컨벤션 v1.0 (Kotlin 컨벤션은 아직 없음) |
 
+- [기술 결정 기록(ADR-01~15)](architecture/05-기술결정기록.md): 상황·선택지·근거·결과와 후속 확인 사항.
+
 ## 변경 방법
 
 1. 이 저장소의 변경 작업은 GitHub 이슈를 먼저 만든다. 단순 오탈자처럼 추적 가치가 낮은 변경은 GitHub 이슈 없이 PR로 처리할 수 있다. 이 경우 브랜치는 `<타입>/<짧은-영문-설명>` 형식을 사용하고 PR 본문에 이슈 생략 사유를 적는다. 최신 main에서 작업 브랜치를 만들고, 이슈가 있는 작업은 `<타입>/<이슈번호>-<짧은-영문-설명>` 형식을 사용해 PR 본문에 이슈를 연결한다. main 직접 push 금지.
