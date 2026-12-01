@@ -86,6 +86,21 @@
                 "minItems": 1,
                 "uniqueItems": true
               },
+              "content_types": {
+                "description": "genre-map-v2부터 쓰는 유형 조건. genre-map-v1 요청에서는 생략한다. 매핑 규칙과 비교할 때 순서는 보지 않는다.",
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "MOVIE",
+                    "ANIMATION",
+                    "VARIETY",
+                    "FACTUAL"
+                  ]
+                },
+                "minItems": 1,
+                "uniqueItems": true,
+                "maxItems": 4
+              },
               "must_genre_ids": {
                 "type": "array",
                 "items": {
