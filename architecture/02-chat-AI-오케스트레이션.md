@@ -5,7 +5,7 @@
 ## 1. 책임과 실행 순서
 
 - chat: JWT·actor 소유권·접수/차감·멱등·불변 입력 snapshot·전체 deadline·제외 목록·이전 해석 전달·최종 작품 상세 결합·저장·SSE·페르소나 생성 AI.
-- recommend: 현재 문장 해석·조건 병합/검증·질의 임베딩·허용 DB 함수 검색·후보 재정렬(점수 계산 위치는 아래 주 참고)·15편 중 최대3편 선택·추천 이유/근거·되묻기/부족 안내·코드 보충·안전 대체·실행 버전. 사용자 기록 DB는 소유하지 않는다.
+- recommend: 현재 문장 해석·조건 병합/검증·질의 임베딩·허용 DB 함수 검색·후보 재정렬(점수 계산 위치는 아래 주 참고)·15편 중 최대3편 선택·추천 이유·되묻기/부족 안내·코드 보충·안전 대체·실행 버전. 사용자 기록 DB는 소유하지 않는다.
 - content: 작품·검색 DB 소유 및 상세/current provider projection. recommend는 허용 함수만 실행하며 원본 테이블 직접 SELECT/JOIN으로 우회하지 않는다. chat은 content_db에 직접 접근하지 않는다.
 - 주 (2026-11-19, 이슈 #88, PR #89에서 박준우·나종원 동의): 확장 검색에서는 점수의 세 항(의미·인지도·취향)을 content의 검색 함수 v2 안에서 계산하고, recommend는 선호 장르·시대를 입력으로 넘긴 뒤 함수가 돌려준 순서를 사용한다. 상세는 [검색 함수 v2 인터페이스 정의서](../db/erd-v1.1/17_검색함수_v2_인터페이스_정의서.md) 2절에 있다. v2 함수는 아직 구현되지 않았다.
 - recommend → content 읽기 전용 호출: recommend는 해석 입력용으로 화면 선택지 UUID(장르·상황·기분)를 이름으로 바꾸기 위해 content 공개 API `API-CONTENT-001`(GET `/api/content/v1/catalogs`, 인증 없음)을 호출한다. 사용자 정보·대화 내용은 보내지 않는다. 호출은 recommend 전용 마감 안에서만 하고 일반 HTTP 호출과 같이 자동 재시도하지 않으며, 실패하면 의존성 오류 503으로 처리한다. 응답은 recommend가 짧게 캐시할 수 있다. 이 호출은 선택지 이름 조회이며 검색 DB 접근이 아니다. 배포에서는 recommend → content 통신 허용과 recommend의 content 주소 설정이 필요하다.
@@ -50,12 +50,12 @@ URL POST /internal/v1/recommendations는 유지한다. 새 contractVersion은 re
 
 응답 예시:
 ```json
-{"contractVersion":"recommend-rag-v1","responseType":"RECOMMEND","recommendations":[{"contentId":"00000000-0000-7000-8000-000000000020","reason":"줄거리와 추천 상황을 근거로 고른 작품이에요.","evidence":["overview","situations"]}],"notice":"조건에 맞는 작품이 1편뿐이에요.","messageCode":null,"aiGenerated":true,"shortage":true,"suggestedGenres":[],"interpretation":{"schemaVersion":"interpretation-v1","intent":"recommend","filters":{},"semanticQuery":"잔잔한 영화","conditionSources":{},"effectiveConditions":{}},"metadata":{"resultCount":1,"promptVersions":{"interpret":"interp-v3.2.1","generate":"gen-v4.1","backfill":null},"modelVersion":"gemini-3.1-flash-lite","mappingVersion":"genre-map-v1","policyVersion":"rag-rerank-v2","embeddingProfile":{},"mock":false,"execution":{},"ignoredConditions":[]}}
+{"contractVersion":"recommend-rag-v1","responseType":"RECOMMEND","recommendations":[{"contentId":"00000000-0000-7000-8000-000000000020","reason":"줄거리와 추천 상황을 근거로 고른 작품이에요."}],"notice":"조건에 맞는 작품이 1편뿐이에요.","messageCode":null,"aiGenerated":true,"shortage":true,"suggestedGenres":[],"interpretation":{"schemaVersion":"interpretation-v1","intent":"recommend","filters":{},"semanticQuery":"잔잔한 영화","conditionSources":{},"effectiveConditions":{}},"metadata":{"resultCount":1,"promptVersions":{"interpret":"interp-v3.2.1","generate":"gen-v4.1","backfill":null},"modelVersion":"gemini-3.1-flash-lite","mappingVersion":"genre-map-v1","policyVersion":"rag-rerank-v2","embeddingProfile":{},"mock":false,"execution":{},"ignoredConditions":[]}}
 ```
 
 | responseType | recommendations | 처리 |
 |---|---|---|
-| RECOMMEND | 0~3개 배열 | 0건은 M1, 1~2편 shortage=true/notice, 3편 shortage=false. 후보 밖/중복 UUID·빈 이유·미지원 evidence 거절 |
+| RECOMMEND | 0~3개 배열 | 0건은 M1, 1~2편 shortage=true/notice, 3편 shortage=false. 후보 밖/중복 UUID·빈 이유 거절. evidence는 recommend가 보내지 않으며 chat은 선택 속성으로만 허용(공통 스키마 4.1절) |
 | CLARIFY | null | notice에 짧은 되묻기, 추가 자유 답변 AI 없음 |
 | OUT_OF_SCOPE | null | M3 고정 안내. TITLE_SEARCH_UNAVAILABLE은 별도 messageCode로 제목찾기 미지원 안내 |
 | CONDITION_NOTICE | null | 지원하지 않는 조건, 조건 상한 초과(CONDITION_LIMIT_EXCEEDED), 대상 불명 해제(CONDITION_TARGET_UNSPECIFIED) 안내(검색·선택·이유 생성 없음). 고정 문구는 chat이 messageCode로 조립. 규칙은 공통 스키마 5.1절 |
@@ -70,8 +70,8 @@ metadata에 단계별 모델·프롬프트·시도 횟수·토큰/추정비용·
 - hard filter는 검색 전 적용한다. is_adult=true는 항상 제외하고 19세 등급은 기본 포함한다. series/variety면 runtime 조건은 제거하고 안내 및 미적용 조건으로 기록한다. movie와 매체 미지정은 시간 조건을 유지한다(매체 미지정이면 러닝타임 정보가 없는 TV는 제외하고 그 사실을 안내한다). media=tv에 시간 조건이 있으면 검색 전에 CONDITION_NOTICE(TV_RUNTIME_UNSUPPORTED)로 안내한다(공통 스키마 5.1절). TV 회차/시즌 수 조건과 특정 회차 추천은 구분하며 후자는 지원하지 않는다.
 - 의미검색 상위100 후 점수=0.85×정규화 의미+0.15×정규화 log(1+vote_count)+0.20×취향. 취향=0.7×장르일치+0.3×시대일치. 해당 명시 질문 조건이 있으면 해당 취향 항목을 끄고 재정규화하지 않는다. 영화/TV 인지도는 따로 정규화한다. 정확한 정규화 모수·결측/동점 규칙은 검색 확장 인계에서 실제 채택 코드와 맞춰야 하며 미확정 구현을 운영정책으로 표시하지 않는다.
 - 관련도10/유명작5에서 관련도2+유명작1을 선택한다. 영화 유명작 ko 투표>=100/기타>=1000, TV ko>=20/기타>=200. 중복 UUID·영화 동일 collection 제외. 유명작이 질문에 맞지 않으면 관련도 후보로 대체한다. 별도 관련성2점 관문·순위 컷·판정AI 호출은 도입하지 않는다.
-- 채택 gen-v4.1 유지. gen-v4.2/v4.3은 미채택 실험. 추천은 제공된 작품 사실·근거만 사용하며 스포일러·제외 조건을 검증한다. 코드 schema 검사가 의미 충실도를 증명하지 않으므로 실제 평가를 별도 수행한다.
-- D54: 후처리 손실이나 빈 유명작 칸은 적합한 다음 관련도 후보로 보충하고 보충 작품만 이유·근거 생성 AI를 추가 호출한다. 거절된 작품은 채우지 않는다. 후보 소진/시간 부족이면 부족 결과를 허용한다. 같은 후보를 반복 시도하거나 3편을 억지로 채우지 않는다.
+- 생성 프롬프트는 평가 v4 채택본 gen-v4.1을 기준으로 한다. evidence 제거에 따른 새 버전과 버전 이력은 recommend 저장소의 `app/prompts/README.md`에 둔다. gen-v4.2/v4.3은 미채택 실험 이름이라 새 버전에 쓰지 않는다. 추천은 제공된 작품 사실·근거만 사용하며 스포일러·제외 조건을 검증한다. 코드 schema 검사가 의미 충실도를 증명하지 않으므로 실제 평가를 별도 수행한다.
+- D54: 후처리 손실이나 빈 유명작 칸은 적합한 다음 관련도 후보로 보충하고 보충 작품만 이유 생성 AI를 추가 호출한다. 거절된 작품은 채우지 않는다. 후보 소진/시간 부족이면 부족 결과를 허용한다. 같은 후보를 반복 시도하거나 3편을 억지로 채우지 않는다.
 - 생성 실패는 검증된 후보·조건·남은 시간이 있을 때만 고정 M5로 명시적 안전 대체 가능. 해석 실패·DB 실패·기한 초과는 오류이며 정상0건으로 바꾸지 않는다. 정상0건에는 추가 생성AI가 필요하지 않다.
 
 ## 5. 전체 기한·재시도·저장
