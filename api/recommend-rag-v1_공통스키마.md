@@ -33,7 +33,7 @@
 
 chat은 기존 복원 규칙으로 `previousInterpretation`을 가져올 메시지를 선택한다. 선택한 메시지가 같은 대화에서 가장 최근에 완료된 assistant 응답이면서 `CONDITION_NOTICE`일 때만 그 메시지에서 함께 조회한 `previousConditionNoticeCode`를 보낸다. 가장 최근 완료 응답을 판단할 때는 `OUT_OF_SCOPE`처럼 이전 해석 복원 후보에서 제외하는 응답도 포함한다. 선택한 메시지 이후에 다른 assistant 응답이 완료됐다면 이전 해석은 그대로 전달하고 코드를 생략한다. 일반 추천·되묻기·`GENRE`·이전 해석 없음·코드가 없는 기존 이력에서도 코드를 생략하며, 다른 메시지의 코드를 찾아 결합하지 않는다.
 
-recommend는 이 필드가 있을 때 `requestKind=GENRE`, `previousInterpretation=null`, 명시 null, 알 수 없는 값, 코드가 이전 해석과 맞지 않는 경우를 `400 COMMON_INVALID_INPUT`으로 거절한다. 맞는지는 저장된 **정책 적용 후의 이전 해석**만으로 판정한다: 이전 해석의 intent가 recommend 또는 refine이고, 5.1절 우선순위로 고른 첫 안내 코드가 필드 값과 같아야 한다. `TV_RUNTIME_UNSUPPORTED`는 `filters.media=tv`이고 `filters.runtimeMin/Max` 또는 `effectiveConditions.minRuntimeMinutes/maxRuntimeMinutes` 중 하나라도 값이 있을 때 성립한다(0도 값이다). series/variety에서 제거되어 `ignoredConditions`에만 남은 시간 조건은 근거가 되지 않는다. 필드가 없다는 사실로 직전 응답이 안내였는지 추정해 조건을 풀지 않는다.
+recommend는 이 필드가 있을 때 `requestKind=GENRE`, `previousInterpretation=null`, 명시 null, 알 수 없는 값, 코드가 이전 해석과 맞지 않는 경우를 `400 COMMON_INVALID_INPUT`으로 거절한다. 맞는지는 저장된 **정책 적용 후의 이전 해석**만으로 판정한다: 이전 해석의 intent가 recommend 또는 refine이고, 5.1절 우선순위로 고른 첫 안내 코드가 필드 값과 같아야 한다(기준 작품과 제목 제외의 전환 기간에는 5.1절의 ①·② 중 하나와 같으면 된다). `TV_RUNTIME_UNSUPPORTED`는 `filters.media=tv`이고 `filters.runtimeMin/Max` 또는 `effectiveConditions.minRuntimeMinutes/maxRuntimeMinutes` 중 하나라도 값이 있을 때 성립한다(0도 값이다). series/variety에서 제거되어 `ignoredConditions`에만 남은 시간 조건은 근거가 되지 않는다. 필드가 없다는 사실로 직전 응답이 안내였는지 추정해 조건을 풀지 않는다.
 
 chat은 `CONDITION_LIMIT_EXCEEDED`와 `CONDITION_TARGET_UNSPECIFIED` 응답을 `OUT_OF_SCOPE`처럼 이전 해석 복원 후보에서 제외하고 그 앞의 적용된 해석(S)을 복원한다. 두 새 안내도 가장 최근에 완료된 assistant 응답(R) 판단에 포함하며, 최신 응답이 두 새 안내 중 하나면 과거 `previousConditionNoticeCode`를 생략한다. 같은 시점의 대화 이력으로 다음처럼 판단한다.
 
@@ -200,10 +200,16 @@ execution은 단계별 운영 계측을 위한 확장 metadata이며 추천 판�
 **기준 작품과 제목 제외의 전환 (2026-12-01, 구현 전):** 검색 함수가 기준 작품과 제목 제외를 받게 된다(검색 함수 v2 정의서 3.5절, ureka-content 이슈 #56). 응답 종류, 필드, 코드, 문구는 바꾸지 않는다. 바뀌는 것은 두 코드가 나오는 조건과 chat의 코드 대조다.
 
 - recommend는 스위치(기본 꺼짐)로 켠다. 꺼져 있거나 그 환경의 DB가 3.5절을 지원하지 않으면 지금처럼 `REFERENCE_TITLE_UNSUPPORTED`·`EXCLUDE_TITLE_UNSUPPORTED`로 끝낸다. 켜져 있으면 두 조건을 검색 함수에 넘기고 이 두 코드를 내지 않는다.
-- **chat의 코드 대조:** 지금 chat은 CONDITION_NOTICE의 코드가 "해석에서 계산한 최우선 코드"와 같은지 확인하고, 해석에 referenceTitles나 excludeTitles가 있으면 그 코드를 기대한다. 켠 뒤에는 "기준 작품 + media=tv + 시간 조건" 같은 요청에서 recommend가 `TV_RUNTIME_UNSUPPORTED`를 보내므로 지금 검증으로는 응답이 거절된다. 전환 기간에 chat은 두 가지를 모두 받는다: ① 지금의 우선순위로 계산한 코드, ② 기준 작품과 제목 제외를 건너뛰고 계산한 코드. 어느 쪽과도 다르면 지금처럼 거절한다.
+- **보낼 수 없는 제목:** 켜져 있어도 `referenceTitles`가 4개 이상이거나 두 목록의 제목 하나라도 200자를 넘으면, 그 요청은 꺼진 것과 같게 처리한다. 두 조건을 모두 넘기지 않고 지금처럼 위 두 코드로 끝낸다. 제목을 잘라 내거나 한 종류만 넘기지 않는다(빼 달라는 작품이 추천되거나, 안내 코드가 아래 ①·② 어느 쪽과도 달라지기 때문이다). 검색 함수 입력 전체가 64KB를 넘으면 지금처럼 검색 전에 `503 COMMON_SERVICE_UNAVAILABLE`로 끝내며, 이 경우의 사용자 안내는 후속으로 정한다.
+- **안내 코드의 대조(chat의 응답 대조, recommend의 후속 요청 대조):** 지금 chat은 CONDITION_NOTICE의 코드가 "해석에서 계산한 최우선 코드"와 같은지 확인하고, recommend는 후속 요청의 `previousConditionNoticeCode`가 저장된 이전 해석에서 같은 방식으로 계산한 코드와 같은지 확인한다(2절). 해석에 referenceTitles나 excludeTitles가 있으면 둘 다 그 코드를 기대한다. 켠 뒤에는 "기준 작품 + media=tv + 시간 조건" 같은 요청에서 recommend가 `TV_RUNTIME_UNSUPPORTED`를 보내므로, chat은 그 응답을 거절하고, chat이 받더라도 다음 요청을 recommend가 400으로 거절한다. 그래서 전환 기간에 **두 곳 모두** 두 가지를 받는다: ① 지금의 우선순위로 계산한 코드, ② 기준 작품과 제목 제외를 건너뛰고 계산한 코드. 어느 쪽과도 다르면 지금처럼 거절한다.
+  - 스위치 상태와 관계없이 둘 다 받는다. 켠 상태에서 저장된 안내(②)는 끈 뒤에도, 끈 상태에서 저장된 안내(①)는 켠 뒤에도 다음 요청에 쓰인다.
+  - recommend가 내는 코드는 항상 ① 또는 ②다: 꺼져 있거나 그 요청의 제목을 보낼 수 없으면 ①, 켜져 있고 보낼 수 있으면 ②.
+  - 저장된 코드가 있는 후속 요청의 처리는 지금 규칙 그대로다(`TV_RUNTIME_UNSUPPORTED`에 대한 시간 해제는 시간만 풀고 다시 판정한다). 다시 판정할 때 무엇이 미지원 조건인지는 **그 요청을 처리하는 시점**의 스위치와 DB 지원 여부로 정한다. 예: 켠 상태의 `TV_RUNTIME_UNSUPPORTED` 안내 뒤 스위치를 끄고 사용자가 시간 조건을 풀면, 기준 작품이 다시 미지원이 되어 `REFERENCE_TITLE_UNSUPPORTED`로 끝난다. 끈 상태의 `REFERENCE_TITLE_UNSUPPORTED` 안내 뒤 스위치를 켜면, 다른 미지원 조건이 없을 때 기준 작품으로 검색한다.
+  - `previousChangeNotApplied` 요청의 임시 규칙(위)에서 제목 제외·기준 작품을 푸는 말은 켠 뒤에도 인정하는 해제 대상으로 둔다(지금과 같은 동작). 켠 뒤에는 두 조건이 미지원이 아니지만, 이름으로 지정해 푸는 말이 분명하고 저장된 값 전체를 지우는 동작이 지금과 같기 때문이다.
+  - 계약 시험(chat·recommend 구현에서 둔다): ①과 ②로 만든 안내 각각에 대해 저장 → 복원 → 다음 요청 대조 → 해제, 켠 상태의 안내를 끈 뒤 처리, 끈 상태의 안내를 켠 뒤 처리, 보낼 수 없는 제목이 있는 요청의 코드가 ①인지.
 - RECOMMEND 응답은 해석에 referenceTitles·excludeTitles가 있어도 지금 chat이 받는다(코드 대조는 CONDITION_NOTICE에만 있다). 그래서 기준 작품을 찾은 추천과 "하나도 찾지 못함"의 0편 응답에는 chat 변경이 필요 없다.
 - `previousConditionNoticeCode`의 enum과 이전 해석 복원 규칙은 그대로다. 전환 기간에는 두 코드가 계속 나올 수 있다.
-- **순서:** ① chat이 ①·②를 모두 받도록 먼저 배포 → ② 환경마다 DB 반영과 확인(검색 함수 v2 정의서 8.1절) → ③ recommend 스위치 켜기. 되돌릴 때는 recommend 스위치를 먼저 끈다. 모든 환경에서 켠 것을 확인한 뒤 두 코드와 ①을 정리하는 일은 별도 계약 변경으로 한다.
+- **순서:** ① chat과 recommend가 ①·②를 모두 받도록 먼저 배포(recommend는 스위치를 끈 채) → ② 환경마다 DB 반영과 확인(검색 함수 v2 정의서 8.1절) → ③ recommend 스위치 켜기. 되돌릴 때는 recommend 스위치를 먼저 끈다. 모든 환경에서 켠 것을 확인한 뒤 두 코드와 ①을 정리하는 일은 별도 계약 변경으로 한다.
 
 **경우별 응답**
 
@@ -211,6 +217,7 @@ execution은 단계별 운영 계측을 위한 확장 metadata이며 추천 판�
 |---|---|
 | 특정 회차 | CONDITION_NOTICE + 해당 코드 |
 | 기준 작품·제목 제외, 그 환경에서 쓸 수 없음 | CONDITION_NOTICE + 해당 코드 (지금의 동작) |
+| 기준 제목 4개 이상, 또는 200자 넘는 제목이 있음 | 쓸 수 없는 환경과 같게 CONDITION_NOTICE + 해당 코드(①). 제목을 잘라 검색하지 않는다 |
 | 기준 작품을 찾아 검색함 | 기존 RECOMMEND. 기준 제목과 일치한 작품은 추천하지 않는다. 일부 제목만 찾았으면 찾은 작품으로 검색하고 따로 안내하지 않는다 |
 | 기준 작품을 하나도 찾지 못함 | 기존 RECOMMEND + [] + M1. 조건을 풀거나 기준 작품 없이 다시 검색하지 않고, 작품 선택·이유 생성·보충도 하지 않는다. notice는 작품 제목을 확인하거나 원하는 장르·분위기를 알려 달라는 취지로 쓰고 비워 두지 않는다(인물 조건 0편과 같은 방식, M1 문구를 되풀이하지 않는다). 검색 함수를 호출했으므로 실행 기록은 지원 조건으로 검색한 0편과 같다 |
 | 제외할 제목을 찾지 못함 | 안내 없이 검색을 진행한다. 카탈로그에 없는 작품은 결과에 나올 수 없기 때문이다 |
