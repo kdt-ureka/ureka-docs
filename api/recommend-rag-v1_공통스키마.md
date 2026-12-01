@@ -123,8 +123,8 @@ RecommendationItem은 contentId(UUID), reason(nonempty string) 두 속성을 가
 
 - recommend는 evidence를 보내지 않는다. recommend가 만드는 item에는 이 속성이 없어야 하며, recommend의 응답 검증은 예전 형식이라도 evidence가 있으면 실패로 본다.
 - chat은 전환 중에도, 전환 뒤에도 evidence를 **선택 속성**으로 허용한다. 생략할 수 있고, 있으면 예전 형식(허용값 `overview`·`tags`·`situations`·`genres`·`runtime`·`cast`, 1~6개, 중복 금지)이어야 하며 값은 카드·저장에 쓰지 않고 버린다. 1절의 "명시된 속성만 허용"은 그대로이므로 선택 속성으로 남겨 두어야 예전 recommend 응답을 거절하지 않는다.
-- 적용 순서: ① chat이 evidence 생략을 허용하는 버전을 배포한다. ② 환경(EKS·EC2 dev·kind)마다 트래픽을 받는 chat 인스턴스가 모두 ①로 바뀌었고, evidence가 있는 응답과 없는 응답을 모두 처리하는 것을 확인한 뒤에만 그 환경의 recommend를 evidence를 빼는 버전으로 바꾼다.
-- 되돌리기: recommend는 언제든 이전 이미지로 되돌려도 된다(chat이 둘 다 허용). chat을 ① 이전으로 되돌려야 하면, 그 환경에서 recommend를 먼저 ② 이전 이미지로 되돌리고, evidence를 빼는 recommend 인스턴스가 더 이상 트래픽을 받지 않으며 예전 형식 응답이 검증을 통과하는 것을 확인한 뒤에 chat을 되돌린다. 롤링 교체 중에는 두 버전이 함께 트래픽을 받으므로 이미지 순서만으로는 충분하지 않다.
+- 적용 순서: ① chat이 evidence 생략을 허용하는 버전을 배포한다. ② **세 환경(EKS·EC2 dev·kind) 모두에서** 트래픽을 받는 chat 인스턴스가 전부 ①로 바뀌었고, evidence가 있는 응답과 없는 응답을 모두 처리하는 것을 확인한다. ③ 세 환경 확인이 끝난 뒤에만 recommend의 evidence 제거 버전을 병합·배포한다(병합하면 이미지가 게시되므로 병합도 이 조건을 따른다). 환경 하나만 확인된 상태에서 그 환경부터 바꾸지 않는다.
+- 되돌리기: recommend는 언제든 이전 이미지로 되돌려도 된다(chat이 둘 다 허용). chat을 ① 이전으로 되돌려야 하면, 그 환경에서 recommend를 먼저 evidence를 보내는 이전 이미지로 되돌리고, evidence를 빼는 recommend 인스턴스가 더 이상 트래픽을 받지 않으며 예전 형식 응답이 검증을 통과하는 것을 확인한 뒤에 chat을 되돌린다. 롤링 교체 중에는 두 버전이 함께 트래픽을 받으므로 이미지 순서만으로는 충분하지 않다.
 - chat에서 선택 속성 자체를 지우는 것은 별도 계약 변경으로 한다.
 
 ## 5. 응답 종류별 필수/null
