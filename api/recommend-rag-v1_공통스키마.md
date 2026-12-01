@@ -106,7 +106,7 @@ Filters는 다음 속성만 허용한다. 생략된 속성은 조건 없음이�
 | languages | 소문자 ISO639-1 코드 문자열 배열; backend 지원 목록 대조 |
 | releaseYearMin, releaseYearMax | 정수1~9999; min<=max |
 | seasonsMin, seasonsMax, episodesMin, episodesMax | 0 이상 정수; 같은 단위 min<=max |
-| people, referenceTitles, excludeTitles | nonempty string 배열; 실제 인물·제목 매칭은 지원 backend에서만 수행 |
+| people, referenceTitles, excludeTitles | nonempty string 배열; 실제 인물·제목 매칭은 지원 backend에서만 수행. 기준 작품과 제외 제목은 검색 함수가 작품으로 정한다(검색 함수 v2 정의서 3.5절, 2026-12-01). 정한 작품의 UUID는 Interpretation에 넣지 않는다 |
 | scopeNote | enum episode (시즌/회차 자체 추천 미지원); 해당없음은 생략 |
 
 SourceMap은 위 Filters 및 PublicConditions의 각 필드에 대해 출처를 기록하는 object다. 키는 `filters.<허용 속성>` 또는 `effectiveConditions.<허용 속성>`만 가능하며 실제 결과에 존재하는 속성만 기록한다. 값은 enum FINAL_OVERRIDE, CURRENT_TEXT, SCREEN_SELECTION, PREVIOUS_INTERPRETATION, POLICY다. 조건 충돌 우선순위는 FINAL_OVERRIDE > CURRENT_TEXT > SCREEN_SELECTION > PREVIOUS_INTERPRETATION. POLICY는 우선순위 경쟁 값이 아니라 항상 성인물 제외·TV runtime 예외 같은 코드 정책에만 사용한다. 해제한 조건의 출처는 실행 metadata에 별도 보존한다.
@@ -162,12 +162,12 @@ execution은 단계별 운영 계측을 위한 확장 metadata이며 추천 판�
 
 | messageCode | 언제 | 고정 문구 |
 |---|---|---|
-| `REFERENCE_TITLE_UNSUPPORTED` | 기준 작품(referenceTitles)이 최종 조건에 남음 | 지금은 특정 작품과 비슷한 작품을 찾기 어려워요. 비슷한 작품을 찾는 조건을 빼고, 원하는 장르나 분위기를 알려 주세요. |
-| `EXCLUDE_TITLE_UNSUPPORTED` | 제목으로 지정한 제외 작품(excludeTitles)이 남음 | 지금은 작품 제목으로 제외할 수 없어요. 제목으로 제외하는 조건을 빼고 다시 요청해 주세요. |
+| `REFERENCE_TITLE_UNSUPPORTED` | 기준 작품(referenceTitles)이 최종 조건에 남았고, 그 환경에서 기준 작품 검색을 쓸 수 없음(아래 "기준 작품과 제목 제외의 전환") | 지금은 특정 작품과 비슷한 작품을 찾기 어려워요. 비슷한 작품을 찾는 조건을 빼고, 원하는 장르나 분위기를 알려 주세요. |
+| `EXCLUDE_TITLE_UNSUPPORTED` | 제목으로 지정한 제외 작품(excludeTitles)이 남았고, 그 환경에서 제목 제외를 쓸 수 없음(아래 "기준 작품과 제목 제외의 전환") | 지금은 작품 제목으로 제외할 수 없어요. 제목으로 제외하는 조건을 빼고 다시 요청해 주세요. |
 | `EPISODE_TARGET_UNSUPPORTED` | 특정 회차 지정(scopeNote=episode) | 지금은 특정 회차를 골라 추천할 수 없어요. 회차 조건을 빼고 시리즈나 예능 프로그램 단위로 다시 요청해 주세요. |
 | `TV_RUNTIME_UNSUPPORTED` | media=tv이고 시간 조건이 있음 | TV는 러닝타임을 확인할 수 없어요. 시간 조건을 빼고 다시 요청해 주세요. |
 
-- 한 요청에 여러 조건이 걸리면 하나만 안내한다. 우선순위는 특정 회차 > 기준 작품 > 제목 제외 > TV 시간 조건이다. 나머지 조건은 interpretation에 저장하고, 후속 요청의 조건 복원은 아래 이전 해석 복원 규칙을 따른다.
+- 한 요청에 여러 조건이 걸리면 하나만 안내한다. 우선순위는 특정 회차 > 기준 작품 > 제목 제외 > TV 시간 조건이다. 기준 작품 검색과 제목 제외를 쓰는 환경에서는 두 조건이 미지원 조건이 아니므로 건너뛰고 특정 회차 > TV 시간 조건으로 판정한다(아래 "기준 작품과 제목 제외의 전환"). 나머지 조건은 interpretation에 저장하고, 후속 요청의 조건 복원은 아래 이전 해석 복원 규칙을 따른다.
 - 모든 문구는 사용자가 조건을 바꿔 다시 요청하게 안내한다. 응답은 "응" 같은 짧은 동의를 기다리지 않으며, 짧은 동의로 시간 조건만 해제하는 흐름은 이 계약에 포함하지 않는다.
 - ignoredConditions에 항목이 있으면(예: series/variety의 시간 조건 제거) chat은 코드별 고정 문구 뒤에 적용된 정책 안내를 덧붙인다(정본 오케스트레이션 4절의 기존 안내 의무). notice 필수 검사("ignoredConditions가 있으면 notice 필수")는 CONDITION_NOTICE에는 적용하지 않고, RECOMMEND·CLARIFY의 검사는 그대로다.
 - **이전 해석 복원:** CONDITION_NOTICE의 전체 해석과 messageCode를 저장한다(저장 위치는 구현 PR에서 정한다). 후속 요청에서 chat은 기존 복원 규칙으로 선택한 메시지의 해석을 `previousInterpretation`으로 전달한다. 선택한 메시지가 같은 대화에서 가장 최근에 완료된 assistant 응답이고 `CONDITION_NOTICE`일 때만 같은 메시지에서 조회한 `previousConditionNoticeCode`도 전달한다(2절). 복원할 때 안내한 조건도 그대로 이어받으며, 사용자가 해제하라고 **명시한 조건만** 제거한다. 코드가 있어야 직전 응답이 안내였고 어떤 조건을 안내했는지 알 수 있으므로, 해석만으로 안내 여부를 추정하지 않는다(미지원 조건이 든 해석이 `CLARIFY` 등 안내가 아닌 응답에도 남을 수 있다). 아래 후속 요청 규칙은 **유효한 `previousConditionNoticeCode`가 있는 요청**에만 적용하며, 코드가 없으면 기존 해석 분기를 따른다. 현재 요청의 최종 recommend/refine 판정에서 미지원 조건이 남으면 일반 규칙(처리 순서)으로 새 안내를 낼 수 있다.
@@ -197,11 +197,23 @@ execution은 단계별 운영 계측을 위한 확장 metadata이며 추천 판�
 - 응답이 이전 해석과 같지 않거나 이전 해석이 없거나, 요청에 필드가 없는데 `CONDITION_TARGET_UNSPECIFIED`가 오는 등 요청과 맞지 않으면 chat과 recommend 모두 적용 상태를 저장하기 전에 거절한다. 두 코드의 검증은 위 네 코드의 "해석에서 계산한 최우선 코드와 같아야 한다" 검사와 별도 분기이며, 해석 동등성은 필드 순서와 무관하게 비교하되 누락과 명시한 빈 배열을 구분한다.
 - 유효한 이전 추천·수정 해석이 없는 경우(예: 이전 해석 없음, 이전 intent가 `clarify`)에 이번 요청의 해석 자체가 상한을 넘으면 값을 자르거나 검색을 호출하지 않고 검색 전에 `502`로 종료한다. 이 경우의 사용자 안내 계약은 아직 정하지 않았으며 정해질 때까지 이 동작을 유지한다. 요청 본문 자체의 상한 위반은 기존 `400 COMMON_INVALID_INPUT`을 유지한다.
 
+**기준 작품과 제목 제외의 전환 (2026-12-01, 구현 전):** 검색 함수가 기준 작품과 제목 제외를 받게 된다(검색 함수 v2 정의서 3.5절, ureka-content 이슈 #56). 응답 종류, 필드, 코드, 문구는 바꾸지 않는다. 바뀌는 것은 두 코드가 나오는 조건과 chat의 코드 대조다.
+
+- recommend는 스위치(기본 꺼짐)로 켠다. 꺼져 있거나 그 환경의 DB가 3.5절을 지원하지 않으면 지금처럼 `REFERENCE_TITLE_UNSUPPORTED`·`EXCLUDE_TITLE_UNSUPPORTED`로 끝낸다. 켜져 있으면 두 조건을 검색 함수에 넘기고 이 두 코드를 내지 않는다.
+- **chat의 코드 대조:** 지금 chat은 CONDITION_NOTICE의 코드가 "해석에서 계산한 최우선 코드"와 같은지 확인하고, 해석에 referenceTitles나 excludeTitles가 있으면 그 코드를 기대한다. 켠 뒤에는 "기준 작품 + media=tv + 시간 조건" 같은 요청에서 recommend가 `TV_RUNTIME_UNSUPPORTED`를 보내므로 지금 검증으로는 응답이 거절된다. 전환 기간에 chat은 두 가지를 모두 받는다: ① 지금의 우선순위로 계산한 코드, ② 기준 작품과 제목 제외를 건너뛰고 계산한 코드. 어느 쪽과도 다르면 지금처럼 거절한다.
+- RECOMMEND 응답은 해석에 referenceTitles·excludeTitles가 있어도 지금 chat이 받는다(코드 대조는 CONDITION_NOTICE에만 있다). 그래서 기준 작품을 찾은 추천과 "하나도 찾지 못함"의 0편 응답에는 chat 변경이 필요 없다.
+- `previousConditionNoticeCode`의 enum과 이전 해석 복원 규칙은 그대로다. 전환 기간에는 두 코드가 계속 나올 수 있다.
+- **순서:** ① chat이 ①·②를 모두 받도록 먼저 배포 → ② 환경마다 DB 반영과 확인(검색 함수 v2 정의서 8.1절) → ③ recommend 스위치 켜기. 되돌릴 때는 recommend 스위치를 먼저 끈다. 모든 환경에서 켠 것을 확인한 뒤 두 코드와 ①을 정리하는 일은 별도 계약 변경으로 한다.
+
 **경우별 응답**
 
 | 경우 | 응답 |
 |---|---|
-| 기준 작품·제목 제외·특정 회차 | CONDITION_NOTICE + 해당 코드 |
+| 특정 회차 | CONDITION_NOTICE + 해당 코드 |
+| 기준 작품·제목 제외, 그 환경에서 쓸 수 없음 | CONDITION_NOTICE + 해당 코드 (지금의 동작) |
+| 기준 작품을 찾아 검색함 | 기존 RECOMMEND. 기준 제목과 일치한 작품은 추천하지 않는다. 일부 제목만 찾았으면 찾은 작품으로 검색하고 따로 안내하지 않는다 |
+| 기준 작품을 하나도 찾지 못함 | 기존 RECOMMEND + [] + M1. 조건을 풀거나 기준 작품 없이 다시 검색하지 않고, 작품 선택·이유 생성·보충도 하지 않는다. notice는 작품 제목을 확인하거나 원하는 장르·분위기를 알려 달라는 취지로 쓰고 비워 두지 않는다(인물 조건 0편과 같은 방식, M1 문구를 되풀이하지 않는다). 검색 함수를 호출했으므로 실행 기록은 지원 조건으로 검색한 0편과 같다 |
+| 제외할 제목을 찾지 못함 | 안내 없이 검색을 진행한다. 카탈로그에 없는 작품은 결과에 나올 수 없기 때문이다 |
 | media=tv + 시간 조건 | CONDITION_NOTICE + TV_RUNTIME_UNSUPPORTED |
 | 유효한 이전 추천·수정 해석이 있는 CHAT에서 현재 최종 intent도 recommend 또는 refine이고 병합 결과가 상한 초과 | CONDITION_NOTICE + CONDITION_LIMIT_EXCEEDED (이번 변경 미적용) |
 | 유효한 이전 추천·수정 해석이 없는 CHAT(이전 해석 없음, 이전 intent가 clarify)에서 상한 초과 | 값을 자르거나 검색하지 않고 검색 전 502 (사용자 안내 계약은 추후) |
@@ -232,6 +244,6 @@ execution은 단계별 운영 계측을 위한 확장 metadata이며 추천 판�
 - `CONDITION_NOTICE` → “그 조건은 빼줘”: 선택된 안내가 가장 최근에 완료된 assistant 응답이면 `previousInterpretation`과 같은 메시지의 `previousConditionNoticeCode`를 함께 전달한다.
 - `CONDITION_NOTICE` → `OUT_OF_SCOPE` → “그 조건은 빼줘”: 이전 안내의 해석은 `previousInterpretation`으로 전달하고 `previousConditionNoticeCode`는 생략한다. recommend는 과거 안내를 근거로 조건을 해제하지 않는다.
 
-5.1절의 기존 응답 사례는 각각 기대 응답을 따로 검증한다: referenceTitles가 있는 title_search는 OUT_OF_SCOPE + TITLE_SEARCH_UNAVAILABLE(CONDITION_NOTICE가 아님), 인물 조건을 적용한 검색 0건은 RECOMMEND + [] + M1(M1 → 인물 재요청 안내 → 정책 안내 순서로 각 문구를 한 번씩 표시, 정책 안내가 없으면 앞의 둘만 표시. 예: "조건에 맞는 작품을 찾지 못했어요. 인물 이름이나 다른 조건을 바꿔 다시 요청해 보세요. 드라마·예능은 러닝타임 조건을 적용하지 못했어요.")이며 인물 조건 없는 0건과 구분한다.
+기준 작품과 제목 제외(2026-12-01, 구현 전)는 다음을 각각 검증한다: 기준 작품을 찾은 RECOMMEND(기준 제목과 일치한 작품이 추천에 없음), 하나도 찾지 못한 RECOMMEND + [] + M1 + notice(작품 선택·이유 생성·보충 없음), 찾지 못한 제외 제목이 있어도 진행하는 검색, 스위치가 꺼졌을 때의 기존 두 코드, 켠 상태의 "기준 작품 + media=tv + 시간 조건"이 TV_RUNTIME_UNSUPPORTED로 끝나고 chat이 이를 받는 것(전환 기간의 두 가지 코드 대조). 5.1절의 기존 응답 사례는 각각 기대 응답을 따로 검증한다: referenceTitles가 있는 title_search는 OUT_OF_SCOPE + TITLE_SEARCH_UNAVAILABLE(CONDITION_NOTICE가 아님), 인물 조건을 적용한 검색 0건은 RECOMMEND + [] + M1(M1 → 인물 재요청 안내 → 정책 안내 순서로 각 문구를 한 번씩 표시, 정책 안내가 없으면 앞의 둘만 표시. 예: "조건에 맞는 작품을 찾지 못했어요. 인물 이름이나 다른 조건을 바꿔 다시 요청해 보세요. 드라마·예능은 러닝타임 조건을 적용하지 못했어요.")이며 인물 조건 없는 0건과 구분한다.
 
 content backend의 필터·후보·정규화 상세는 [검색확장 인계](../db/erd-v1.1/05_RAG_A안_검색확장_인계.md)의 외부 의존성이며 이 HTTP 스키마로 content 구현 수락을 대신하지 않는다.
