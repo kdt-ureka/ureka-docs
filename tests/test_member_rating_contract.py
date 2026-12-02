@@ -31,7 +31,8 @@ class MemberRatingContract(unittest.TestCase):
         self.assertIn("5건 단위", INDEX, signature)
         self.assertIn("catalog.contents.initial_release_date", API, signature)
         self.assertIn("catalog.contents.initial_release_date", DB, signature)
-        sorts = {line.split("|")[1].strip() for line in API.splitlines() if line.startswith("| ")}
+        list_contract = API.split("### API-CONTENT-013", 1)[1].split("### API-CONTENT-014", 1)[0]
+        sorts = {line.split("|")[1].strip() for line in list_contract.splitlines() if line.startswith("| ")}
         self.assertEqual(sorts - {"sort", "---"}, {
             "created-desc", "rating-desc", "rating-asc", "release-desc"
         }, signature)
@@ -55,3 +56,12 @@ class MemberRatingContract(unittest.TestCase):
         self.assertIn("(user_id UUID, content_id UUID)", DB, signature)
         self.assertIn("rating_half_steps BETWEEN 1 AND 10", DB, signature)
         self.assertIn("0.5~5.0점(0.5점 단위)", REQUIREMENTS, signature)
+
+    def test_review_text_contract(self):
+        signature = "RATING-REVIEW-CONTRACT"
+        self.assertIn("| 생략 | 한줄평 없이 저장 | 현재 한줄평을 유지 |", API, signature)
+        self.assertIn("| null | 한줄평 없이 저장 | 한줄평만 삭제 |", API, signature)
+        self.assertIn("유니코드 코드 포인트 1~200개", API, signature)
+        self.assertIn("char_length(review_text) BETWEEN 1 AND 200", DB, signature)
+        self.assertIn("한줄평은 최대 200자", REQUIREMENTS, signature)
+        self.assertIn("본인의 저장 응답과 평가 완료 목록에서만 반환", API, signature)
