@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="270" viewBox="0 0 560 270" font-family="system-ui, sans-serif">
+  <rect width="560" height="270" fill="#ffffff"/>
+  <text x="280" y="26" text-anchor="middle" font-size="16" font-weight="600" fill="#1a1a1a">"15:00으로 되돌려 줘" (예시)</text>
+  <line x1="30" y1="110" x2="530" y2="110" stroke="#333333" stroke-width="2"/>
+  <rect x="40" y="84" width="40" height="52" fill="#3557d4" opacity="0.35" stroke="#3557d4" stroke-width="2"/>
+  <text x="60" y="156" text-anchor="middle" font-size="14" fill="#1a1a1a">04:00</text>
+  <text x="60" y="174" text-anchor="middle" font-size="14" fill="#3557d4" font-weight="600">사본</text>
+  <g fill="#c2780a">
+    <circle cx="140" cy="110" r="6"/><circle cx="260" cy="110" r="6"/><circle cx="380" cy="110" r="6"/>
+  </g>
+  <text x="140" y="76" text-anchor="middle" font-size="14" fill="#1a1a1a">04:12</text>
+  <text x="140" y="94" text-anchor="middle" font-size="13" fill="#555555">A 가입</text>
+  <text x="260" y="76" text-anchor="middle" font-size="14" fill="#1a1a1a">09:30</text>
+  <text x="260" y="94" text-anchor="middle" font-size="13" fill="#555555">B 작성</text>
+  <text x="380" y="76" text-anchor="middle" font-size="14" fill="#1a1a1a">14:58</text>
+  <text x="380" y="94" text-anchor="middle" font-size="13" fill="#555555">A 탈퇴</text>
+  <line x1="420" y1="64" x2="420" y2="150" stroke="#c2780a" stroke-width="3"/>
+  <text x="420" y="170" text-anchor="middle" font-size="14" fill="#c2780a" font-weight="600">15:00 멈춤</text>
+  <circle cx="480" cy="110" r="6" fill="#ffffff" stroke="#999999" stroke-width="2"/>
+  <line x1="472" y1="102" x2="488" y2="118" stroke="#cc3333" stroke-width="2"/>
+  <line x1="488" y1="102" x2="472" y2="118" stroke="#cc3333" stroke-width="2"/>
+  <text x="480" y="76" text-anchor="middle" font-size="14" fill="#999999">15:03</text>
+  <text x="480" y="94" text-anchor="middle" font-size="13" fill="#999999">B 삭제</text>
+  <path d="M 80 196 L 410 196" stroke="#c2780a" stroke-width="2" fill="none"/>
+  <polygon points="410,190 420,196 410,202" fill="#c2780a"/>
+  <text x="245" y="218" text-anchor="middle" font-size="14" fill="#c2780a">변경 기록을 순서대로 다시 실행</text>
+  <text x="280" y="254" text-anchor="middle" font-size="14" fill="#1a1a1a">결과: A는 탈퇴, B는 남아 있음 = 정확히 15:00 상태</text>
+</svg>

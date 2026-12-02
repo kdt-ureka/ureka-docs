@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="260" viewBox="0 0 400 260" font-family="system-ui, sans-serif">
+  <rect width="400" height="260" fill="#ffffff"/>
+  <text x="200" y="22" text-anchor="middle" font-size="15" font-weight="600" fill="#1a1a1a">3-2-1의 "1": 한 벌은 다른 장소에</text>
+  <rect x="14" y="40" width="170" height="160" rx="8" fill="#f3f5fb" stroke="#3557d4" stroke-width="2"/>
+  <text x="99" y="62" text-anchor="middle" font-size="14" font-weight="600" fill="#1a1a1a">서울 리전</text>
+  <rect x="34" y="76" width="130" height="30" rx="4" fill="#ffffff" stroke="#333333"/>
+  <text x="99" y="96" text-anchor="middle" font-size="14" fill="#1a1a1a">DB</text>
+  <rect x="34" y="116" width="130" height="30" rx="4" fill="#dce4fa" stroke="#3557d4"/>
+  <text x="99" y="136" text-anchor="middle" font-size="14" fill="#1a1a1a">자동 백업</text>
+  <rect x="34" y="156" width="130" height="30" rx="4" fill="#e3f1e6" stroke="#2e8540"/>
+  <text x="99" y="176" text-anchor="middle" font-size="14" fill="#1a1a1a">수동 스냅샷</text>
+  <rect x="216" y="40" width="170" height="160" rx="8" fill="#ffffff" stroke="#999999" stroke-width="2" stroke-dasharray="6 4"/>
+  <text x="301" y="62" text-anchor="middle" font-size="14" font-weight="600" fill="#555555">다른 리전 (예: 도쿄)</text>
+  <rect x="236" y="116" width="130" height="30" rx="4" fill="#ffffff" stroke="#999999" stroke-dasharray="4 3"/>
+  <text x="301" y="136" text-anchor="middle" font-size="14" fill="#555555">복사본</text>
+  <line x1="164" y1="150" x2="230" y2="132" stroke="#c2780a" stroke-width="2"/>
+  <polygon points="228,126 238,130 230,138" fill="#c2780a"/>
+  <text x="200" y="112" text-anchor="middle" font-size="13" fill="#c2780a">복사</text>
+  <text x="200" y="226" text-anchor="middle" font-size="14" fill="#1a1a1a">서울이 통째로 멈추면 왼쪽은 전부 못 씀</text>
+  <text x="200" y="248" text-anchor="middle" font-size="14" fill="#c2780a">오른쪽 복사본이 있어야 되살림 (대신 돈이 더 듦)</text>
+</svg>

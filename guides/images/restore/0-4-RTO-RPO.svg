@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="230" viewBox="0 0 400 230" font-family="system-ui, sans-serif">
+  <rect width="400" height="230" fill="#ffffff"/>
+  <text x="200" y="26" text-anchor="middle" font-size="16" font-weight="600" fill="#1a1a1a">예: 수요일 한국 시간</text>
+  <line x1="30" y1="120" x2="370" y2="120" stroke="#333333" stroke-width="2"/>
+  <line x1="50" y1="110" x2="50" y2="130" stroke="#333333" stroke-width="2"/>
+  <line x1="110" y1="110" x2="110" y2="130" stroke="#333333" stroke-width="2"/>
+  <line x1="350" y1="110" x2="350" y2="130" stroke="#333333" stroke-width="2"/>
+  <text x="50" y="150" text-anchor="middle" font-size="14" fill="#1a1a1a">19:00</text>
+  <text x="50" y="168" text-anchor="middle" font-size="14" fill="#555555">넣은 값</text>
+  <text x="110" y="150" text-anchor="middle" font-size="14" fill="#1a1a1a">19:06</text>
+  <text x="110" y="168" text-anchor="middle" font-size="14" fill="#555555">명령</text>
+  <text x="350" y="150" text-anchor="middle" font-size="14" fill="#1a1a1a">19:31</text>
+  <text x="350" y="168" text-anchor="middle" font-size="14" fill="#555555">사용 가능</text>
+  <rect x="50" y="78" width="60" height="22" fill="#c2780a" opacity="0.35" stroke="#c2780a"/>
+  <text x="80" y="66" text-anchor="middle" font-size="14" fill="#1a1a1a" font-weight="600">RPO 6분</text>
+  <rect x="110" y="78" width="240" height="22" fill="#3557d4" opacity="0.3" stroke="#3557d4"/>
+  <text x="230" y="66" text-anchor="middle" font-size="14" fill="#1a1a1a" font-weight="600">RTO 25분</text>
+  <text x="200" y="205" text-anchor="middle" font-size="14" fill="#555555">RPO = 잃는 폭, RTO = 걸린 시간</text>
+</svg>
