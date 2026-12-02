@@ -15,3 +15,5 @@
 - 경로: 외부 `/api/{서비스}/v{n}/...`, 내부 `/internal/v1/...` ([architecture/01-클러스터-MSA-설계.md](../architecture/01-클러스터-MSA-설계.md) 4절)
 - 추천 → 작품 검색: HTTP API가 아니라 DB 함수 `rag.search_contents_v1` 직접 호출 ([db/erd-v1.1/02_검색함수_인터페이스_정의서.md](../db/erd-v1.1/02_검색함수_인터페이스_정의서.md))
 - 서비스 간 통신: HTTP + JSON, 내부 경로는 `X-Internal-Token`(최종 기준은 NetworkPolicy 차단 확인 후 토큰 제거). 메시지 큐는 현재 범위에서 쓰지 않는다 ([architecture/기술선정문서_v1.0.md](../architecture/기술선정문서_v1.0.md))
+
+- [회원별 작품 별점 계약](회원별_작품_별점_계약.md) · 평가 완료 탭, 추천 클릭 자격, 저장·조회
