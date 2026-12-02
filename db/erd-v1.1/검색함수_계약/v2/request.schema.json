@@ -303,6 +303,33 @@
           "maxItems": 1000,
           "uniqueItems": true
         },
+        "reference_titles": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "minItems": 1,
+          "maxItems": 3,
+          "uniqueItems": true
+        },
+        "reference_weight": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "exclude_titles": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
         "preference": {
           "type": "object",
           "properties": {
@@ -385,6 +412,14 @@
         "relevance_limit",
         "famous_limit"
       ],
+      "dependentRequired": {
+        "reference_titles": [
+          "reference_weight"
+        ],
+        "reference_weight": [
+          "reference_titles"
+        ]
+      },
       "additionalProperties": false
     }
   },
