@@ -40,14 +40,13 @@ class MemberRatingContract(unittest.TestCase):
         self.assertEqual(examples[1]["data"]["pageSize"], 5, signature)
         self.assertEqual(examples[1]["data"]["totalCount"], 1, signature)
 
-    def test_rating_visibility_contract(self):
-        signature = "RATING-VISIBILITY-CONTRACT"
-        self.assertIn("비공개 작품은 내 평가 목록과 전체 건수에 포함한다.", API, signature)
+    def test_rating_deletion_contract(self):
+        signature = "RATING-DELETION-CONTRACT"
         self.assertIn("영구 삭제 시 연결 평가를 삭제한다.", API, signature)
+        self.assertIn("그 평가도 목록과 전체 건수에서 제외된다.", API, signature)
         self.assertIn("ON DELETE CASCADE", DB, signature)
-        self.assertIn("catalog.contents.is_public BOOLEAN NOT NULL DEFAULT true", DB, signature)
-        self.assertIn("is_searchable과 독립", DB, signature)
-        self.assertIn("UNAVAILABLE은 `content: null`", API, signature)
+        self.assertNotIn("catalog.contents.is_public", API + DB, signature)
+        self.assertNotIn("availability", API, signature)
 
     def test_rating_persistence_contract(self):
         signature = "RATING-PERSISTENCE-CONTRACT"
