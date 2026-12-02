@@ -1,0 +1,48 @@
+import json
+from pathlib import Path
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+API = (ROOT / "api/회원별_작품_별점_계약.md").read_text()
+DB = (ROOT / "db/erd-v1.1/회원별_작품_별점_DB_계약.md").read_text()
+INDEX = (ROOT / "api/ureka_API명세서_v1.0.md").read_text()
+REQUIREMENTS = (ROOT / "requirements/ureka_요구사항정의서_v1.0.md").read_text()
+
+
+class MemberRatingContract(unittest.TestCase):
+    def test_rating_eligibility(self):
+        signature = "RATING-ELIGIBILITY-CONTRACT"
+        self.assertIn("최초 등록에는 본인의 추천 작품 시청 클릭 기록이 필요하다.", API, signature)
+        self.assertIn("추천 작품 시청 클릭이 있는 작품", REQUIREMENTS, signature)
+        for term in ("INT-CHAT-001", "recommendationRunId", "rating-eligibility"):
+            self.assertIn(term, INDEX, signature)
+            self.assertIn(term, API, signature)
+        self.assertIn("자동 소급하지 않는다", API, signature)
+
+    def test_rating_list_contract(self):
+        signature = "RATING-LIST-CONTRACT"
+        self.assertIn("정렬 후 페이지당 5건을 반환한다.", API, signature)
+        self.assertIn("5건 단위", INDEX, signature)
+        sorts = {line.split("|")[1].strip() for line in API.splitlines() if line.startswith("| ")}
+        self.assertEqual(sorts - {"sort", "---"}, {
+            "created-desc", "rating-desc", "rating-asc", "release-desc"
+        }, signature)
+        examples = [json.loads(block.split("\n```", 1)[0]) for block in API.split("```json\n")[1:]]
+        self.assertEqual(examples[-1]["data"]["pageSize"], 5, signature)
+        self.assertEqual(examples[-1]["data"]["totalCount"], 1, signature)
+
+    def test_rating_visibility_contract(self):
+        signature = "RATING-VISIBILITY-CONTRACT"
+        self.assertIn("비공개 작품은 내 평가 목록과 전체 건수에 포함한다.", API, signature)
+        self.assertIn("영구 삭제 시 연결 평가를 삭제한다.", API, signature)
+        self.assertIn("ON DELETE CASCADE", DB, signature)
+        self.assertIn("UNAVAILABLE은 `content: null`", API, signature)
+
+    def test_rating_persistence_contract(self):
+        signature = "RATING-PERSISTENCE-CONTRACT"
+        self.assertIn("회원·작품 조합당 평가 한 건을 저장한다.", API, signature)
+        self.assertIn("MEMBER 탈퇴 시 해당 회원의 별점을 정리한다.", DB, signature)
+        self.assertIn("(user_id UUID, content_id UUID)", DB, signature)
+        self.assertIn("rating_half_steps BETWEEN 1 AND 10", DB, signature)
+        self.assertIn("0.5~5.0점(0.5점 단위)", REQUIREMENTS, signature)
