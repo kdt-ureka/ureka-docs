@@ -8,6 +8,7 @@ API = (ROOT / "api/회원별_작품_별점_계약.md").read_text()
 DB = (ROOT / "db/erd-v1.1/회원별_작품_별점_DB_계약.md").read_text()
 INDEX = (ROOT / "api/ureka_API명세서_v1.0.md").read_text()
 REQUIREMENTS = (ROOT / "requirements/ureka_요구사항정의서_v1.0.md").read_text()
+VALIDATION = (ROOT / "api/Validation기준문서_v1.0.md").read_text()
 
 
 class MemberRatingContract(unittest.TestCase):
@@ -61,6 +62,9 @@ class MemberRatingContract(unittest.TestCase):
         self.assertIn("| 생략 | 한줄평 없이 저장 | 현재 한줄평을 유지 |", API, signature)
         self.assertIn("| null | 한줄평 없이 저장 | 한줄평만 삭제 |", API, signature)
         self.assertIn("유니코드 코드 포인트 1~200개", API, signature)
+        self.assertIn("NFC로 변환한다", API, signature)
+        self.assertIn("금지 문자는 양끝을 제거하기 전에 검사", API, signature)
+        self.assertIn("금지 문자 검사 후 NFC 변환, trim", VALIDATION, signature)
         self.assertIn("char_length(review_text) BETWEEN 1 AND 200", DB, signature)
         self.assertIn("한줄평은 최대 200자", REQUIREMENTS, signature)
         self.assertIn("본인의 저장 응답과 평가 완료 목록에서만 반환", API, signature)
