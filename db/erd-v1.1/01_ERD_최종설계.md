@@ -475,12 +475,12 @@ CREATE INDEX app_chat_requests_idx_3 ON chat.chat_requests (conversation_id);
 
 **처리·삭제/시행 규칙**
 
-- 진행 대화 최대1개 부분 UNIQUE. 같은 키 재전송은 같은 요청 조회, 다른 키 동시 접수는 한도 확보 전 거절.
+- 대화별 PROCESSING 요청 최대1개 부분 UNIQUE. 같은 키 재전송은 같은 요청 조회, 다른 키 동시 접수는 한도 확보 전 거절.
 - 한도는 접수 트랜잭션에서 차감한다. 정상 일반 대화·0편 안내·AI 실패·timeout 모두 반환하지 않는다.
 - 서버 중단 시 deadline/lease와 요청 잠금으로 FAILED 수렴. 재시도 외부 AI 작업의 중복 완료는 상태 조건부 갱신으로 차단.
 - SSE 연결 종료는 자동 실패 근거 아님. 완료 결과 저장을 먼저 커밋하고 done 전송.
 
-### chat.conversations — 이용 주체·페르소나별 단일 누적 대화
+### chat.conversations — 회원별 최대 10개 누적 대화
 
 DB: `chat_db` · v0.0.18 전체 속성 계승 + 명시된 통합명 변경
 
@@ -491,12 +491,12 @@ DB: `chat_db` · v0.0.18 전체 속성 계승 + 명시된 통합명 변경
 | persona_id | UUID | N | 명시 입력 | 현재 페르소나 |
 | created_at | TIMESTAMPTZ | N | CURRENT_TIMESTAMP | 첫 메시지 접수 시각 |
 | updated_at | TIMESTAMPTZ | N | CURRENT_TIMESTAMP | 마지막 메시지·상태 갱신 |
+| title | TEXT | N | 첫 사용자 메시지 | 사용자가 변경할 수 있는 대화 제목 |
 
 **키·제약**
 
 ```sql
 PRIMARY KEY (conversation_id)
-UNIQUE (actor_id, persona_id)
 UNIQUE (conversation_id, actor_id, persona_id)
 FOREIGN KEY (persona_id) REFERENCES chat.personas(persona_id) ON DELETE CASCADE
 FOREIGN KEY (actor_id) REFERENCES chat.participants(actor_id) ON DELETE CASCADE
@@ -511,8 +511,8 @@ CREATE INDEX app_conversations_idx_2 ON chat.conversations (actor_id, updated_at
 
 **처리·삭제/시행 규칙**
 
-- 같은 actor/persona당1개. CUSTOM은 요청 회원의 소유 페르소나인지 확인한다. 신규 추천 채팅 대화는 회원에게 생성한다. 기존 GUEST 대화의 소유권과 만료 정리에는 actor를 계속 사용한다.
-- 사용자는 페르소나별 대화를 삭제할 수 있다. 처리 중 요청이 있으면 거절하고, 삭제 시 메시지·채팅 요청·대화에 연결된 추천을 함께 지우며 관련 멱등 키를 INVALIDATED로 바꾼다. 일일 사용량은 유지한다.
+- 회원당 최대 10개를 첫 메시지 접수 트랜잭션에서 보장한다. CUSTOM은 요청 회원의 소유 페르소나인지 확인한다. 신규 추천 채팅 대화는 회원에게 생성한다. 기존 GUEST 대화의 소유권과 만료 정리에는 actor를 계속 사용한다.
+- 사용자는 conversationId로 선택한 대화를 삭제할 수 있다. 처리 중 요청이 있으면 거절하고, 삭제 시 메시지·채팅 요청·대화에 연결된 추천을 함께 지우며 관련 멱등 키를 INVALIDATED로 바꾼다. 일일 사용량은 유지한다.
 
 ### chat.daily_message_usage — KST 날짜·사용 종류별 일일 사용량
 
@@ -562,6 +562,7 @@ DB: `chat_db` · v0.0.18 전체 속성 계승 + 명시된 통합명 변경
 | key_hash | TEXT | N | 명시 입력 | Idempotency-Key 해시 |
 | request_hash | TEXT | N | 명시 입력 | 실제 경로 인자+정규화 본문의 지문 |
 | scope_persona_id | UUID | Y | NULL | 페르소나 관련 결과의 정리 범위 |
+| scope_conversation_id | UUID | Y | NULL | 대화 전송 키의 삭제 범위. 삭제된 대화 ID도 키 만료까지 남긴다 |
 | status | TEXT | N | PROCESSING | PROCESSING / COMPLETED / FAILED / INVALIDATED |
 | result_ref | JSONB | N | '{}'::jsonb | chatRequestId·recommendationId 등 복구 참조; 민감 본문 중복 저장 최소화 |
 | http_status | SMALLINT | Y | NULL | 재사용할 최종 HTTP 상태 |
