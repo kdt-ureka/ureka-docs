@@ -28,3 +28,18 @@ class ChatConversationContract(unittest.TestCase):
         payload = json.loads(contract.split("```json\n", 1)[1].split("\n```", 1)[0])["data"]
         self.assertEqual(payload["conversationLimit"], 10, signature)
         self.assertIn("title", payload["items"][0], signature)
+
+        replay = contract.split("## accepted 유실과 동일 키 재생", 1)[1]
+        replay = replay.split("## frontend 연동과 전환", 1)[0]
+        examples = [
+            json.loads(block.split("\n```", 1)[0])["data"]["chatRequest"]
+            for block in replay.split("```json\n")[1:]
+        ]
+        self.assertEqual(
+            [example["status"] for example in examples],
+            ["PROCESSING", "COMPLETED", "FAILED"],
+            signature,
+        )
+        self.assertEqual(len({example["chatRequestId"] for example in examples}), 1, signature)
+        self.assertEqual(len({example["conversationId"] for example in examples}), 1, signature)
+        self.assertIn("같은 키·본문의 접수된 요청 재생 (PROCESSING·COMPLETED·FAILED)", api, signature)
