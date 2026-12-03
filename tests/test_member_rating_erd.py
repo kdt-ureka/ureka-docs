@@ -63,6 +63,9 @@ class MemberRatingErdTests(unittest.TestCase):
                 self.assertEqual(table["database"], database, FAILURE)
                 actual_fields = {field["name"]: (field["type"], field["required"]) for field in table["fields"]}
                 self.assertEqual(actual_fields, fields, FAILURE)
+                if name == "chat.recommendation_watch_clicks":
+                    clicked_at = next(field for field in table["fields"] if field["name"] == "first_clicked_at")
+                    self.assertEqual(clicked_at["default"], "CURRENT_TIMESTAMP", FAILURE)
                 self.assertEqual(table["constraints"], constraints, FAILURE)
                 self.assertEqual(table["indexes"], indexes, FAILURE)
                 self.assertEqual(
@@ -75,6 +78,8 @@ class MemberRatingErdTests(unittest.TestCase):
                 for field, (kind, required) in fields.items():
                     nullable = "N" if required == "필수" else "Y"
                     self.assertIn(f"| {field} | {kind} | {nullable} |", section[0], FAILURE)
+                if name == "chat.recommendation_watch_clicks":
+                    self.assertIn("| first_clicked_at | TIMESTAMPTZ | N | CURRENT_TIMESTAMP |", section[0], FAILURE)
                 for rule in (*constraints, *indexes, *table["rules"], *table["logical"]):
                     self.assertIn(rule, section[0], FAILURE)
         counts = Counter(table["database"] for table in tables.values())

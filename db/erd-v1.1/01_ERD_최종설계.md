@@ -975,7 +975,7 @@ DB: `chat_db` · [회원별 작품 별점 DB 계약](회원별_작품_별점_DB_
 |---|---|---|---|---|
 | actor_id | UUID | N | 명시 입력 | 시청처를 클릭한 chat 참가자 |
 | content_id | UUID | N | 명시 입력 | 추천에 포함된 공용 작품 ID |
-| first_clicked_at | TIMESTAMPTZ | N | 명시 입력 | 처음 증명된 시청처 클릭 시각 |
+| first_clicked_at | TIMESTAMPTZ | N | CURRENT_TIMESTAMP | 처음 증명된 시청처 클릭 시각 |
 
 **키·제약**
 

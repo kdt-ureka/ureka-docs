@@ -2042,7 +2042,7 @@
           "name": "first_clicked_at",
           "type": "TIMESTAMPTZ",
           "required": "필수",
-          "default": "명시 입력",
+          "default": "CURRENT_TIMESTAMP",
           "description": "처음 증명된 시청처 클릭 시각",
           "origin": "회원별 작품 별점 DB 계약"
         }
