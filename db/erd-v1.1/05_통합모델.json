@@ -2052,7 +2052,7 @@
         "FOREIGN KEY (actor_id) REFERENCES chat.participants(actor_id) ON DELETE CASCADE"
       ],
       "indexes": [
-        "CREATE INDEX recommendation_watch_clicks_actor_clicked_idx ON chat.recommendation_watch_clicks (actor_id, first_clicked_at DESC, content_id ASC);"
+        "CREATE INDEX recommendation_watch_clicks_page_idx ON chat.recommendation_watch_clicks (actor_id, first_clicked_at DESC, content_id ASC);"
       ],
       "rules": [
         "본인 소유의 성공 추천에 작품이 포함됐는지 검증한다. 링크 확인 후 시청 요약과 증명을 한 트랜잭션으로 저장하며 재클릭 시 최초 시각을 유지한다.",

@@ -40,7 +40,7 @@ EXPECTED = {
             "FOREIGN KEY (actor_id) REFERENCES chat.participants(actor_id) ON DELETE CASCADE",
         ],
         [
-            "CREATE INDEX recommendation_watch_clicks_actor_clicked_idx "
+            "CREATE INDEX recommendation_watch_clicks_page_idx "
             "ON chat.recommendation_watch_clicks (actor_id, first_clicked_at DESC, content_id ASC);"
         ],
         "actor_id",

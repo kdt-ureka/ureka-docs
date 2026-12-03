@@ -987,7 +987,7 @@ FOREIGN KEY (actor_id) REFERENCES chat.participants(actor_id) ON DELETE CASCADE
 **추가 인덱스**
 
 ```sql
-CREATE INDEX recommendation_watch_clicks_actor_clicked_idx ON chat.recommendation_watch_clicks (actor_id, first_clicked_at DESC, content_id ASC);
+CREATE INDEX recommendation_watch_clicks_page_idx ON chat.recommendation_watch_clicks (actor_id, first_clicked_at DESC, content_id ASC);
 ```
 
 **처리·삭제/시행 규칙**
