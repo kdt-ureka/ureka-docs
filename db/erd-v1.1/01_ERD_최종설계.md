@@ -1,6 +1,6 @@
 # 오늘한편 통합 ERD — 설계 최종 제출본 v1.1
 
-2026-11-06 · 53개 테이블 / 426개 속성 / 같은 DB FK 53개
+2026-11-06 · 55개 테이블 / 440개 속성 / 같은 DB FK 55개
 
 > v1.1 = v1.0 + AI팀 v0.0.21(대표 영상 컬럼화, 합성 임베딩 문자열 미저장). v1.0은 설계 이력 v0.0.21(채팅 한도·검색 집계 등)과 같은 내용이었다.
 
@@ -18,7 +18,7 @@
 
 공통 catalog.contents UUID → content_external_ids(source,media_type,external_id)로 외부키를 분리한다. movie_details/tv_series_details는 고정 discriminator와 복합FK로 부모유형을 검증한다. 문서→콘텐츠, 임베딩→문서로 귀속하며 UUID를 임베딩에 중복 저장하지 않는다.
 
-개인 데이터는 chat_db, 공용 작품·검색·수집은 content_db, 운영은 ops_db다. 회원 탈퇴가 공용 작품/벡터를 지우지 않는다. 현재 OTT 제공 상태는 content_ott_availability의 단일 원천이다. 작품 URL이 없으면 검증된 OTT홈으로 이동하고 버튼 문구를 구분한다.
+대화·추천 클릭 증명은 chat_db, 작품·검색·수집과 회원별 작품 평가는 content_db, 운영은 ops_db에 저장한다. 회원 탈퇴가 공용 작품/벡터를 지우지 않는다. 현재 OTT 제공 상태는 content_ott_availability의 단일 원천이다. 작품 URL이 없으면 검증된 OTT홈으로 이동하고 버튼 문구를 구분한다.
 
 장르: 선택지 N:M, 묶음내 OR / 같은분류 선택지 OR / 분류 AND 장르 / 분류별 묶음 OR. 옵션·상위 분류의 실제 코드와 조건은 versioned seed를 검증해 적용한다.
 
@@ -967,6 +967,39 @@ CREATE INDEX app_user_ott_providers_idx_1 ON chat.user_ott_providers (ott_provid
 - ott_provider_id → catalog.ott_providers(ott_provider_id)（別サービス・物理FKなし）
 - ott_provider_id → content_db.catalog.ott_providers.ott_provider_id (논리참조)
 
+### chat.recommendation_watch_clicks — 추천 작품 시청처 최초 클릭 증명
+
+DB: `chat_db` · [회원별 작품 별점 DB 계약](회원별_작품_별점_DB_계약.md)
+
+| 속성 | 자료형 | NULL | 기본값/생성 | 의미 |
+|---|---|---|---|---|
+| actor_id | UUID | N | 명시 입력 | 시청처를 클릭한 chat 참가자 |
+| content_id | UUID | N | 명시 입력 | 추천에 포함된 공용 작품 ID |
+| first_clicked_at | TIMESTAMPTZ | N | 명시 입력 | 처음 증명된 시청처 클릭 시각 |
+
+**키·제약**
+
+```sql
+PRIMARY KEY (actor_id, content_id)
+FOREIGN KEY (actor_id) REFERENCES chat.participants(actor_id) ON DELETE CASCADE
+```
+
+**추가 인덱스**
+
+```sql
+CREATE INDEX recommendation_watch_clicks_actor_clicked_idx ON chat.recommendation_watch_clicks (actor_id, first_clicked_at DESC, content_id ASC);
+```
+
+**처리·삭제/시행 규칙**
+
+- 본인 소유의 성공 추천에 작품이 포함됐는지 검증한다. 링크 확인 후 시청 요약과 증명을 한 트랜잭션으로 저장하며 재클릭 시 최초 시각을 유지한다.
+- 대화·추천 이력을 삭제해도 증명은 유지한다. 참가자 삭제 시 증명도 함께 삭제한다. 기존 클릭 요약은 소급 변환하지 않는다.
+- 작품 영구 삭제는 content에서 처리하며 작품 UUID는 재사용하지 않는다.
+
+**다른 서비스 논리 참조**
+
+- content_id → content_db.catalog.contents.content_id (논리 참조, 물리 FK 없음)
+
 ### chat.watch_click_summaries — 유효 시청처 클릭의 최초·최근 요약
 
 DB: `chat_db` · v0.0.18 전체 속성 계승 + 명시된 통합명 변경
@@ -1514,6 +1547,39 @@ CREATE INDEX catalog_contents_searchable_idx ON catalog.contents (content_id) WH
 - soft 숨김/OTT이탈/벡터실패는UUID삭제사유가 아니다. 개인정보 탈퇴는 공용작품을 삭제하지 않음.
 - 대표 영상은 콘텐츠당 최대 1개. Trailer → Teaser → Clip 순으로 선택하며 모두 없으면 video_* 8개는 전부 NULL이다.
 - 영화/TV 상세에는 영상 컬럼을 두지 않고 별도 content_videos 테이블도 만들지 않는다.
+
+### catalog.member_content_ratings — 회원별 작품 별점·한줄평
+
+DB: `content_db` · [회원별 작품 별점 DB 계약](회원별_작품_별점_DB_계약.md)
+
+| 속성 | 자료형 | NULL | 기본값/생성 | 의미 |
+|---|---|---|---|---|
+| user_id | UUID | N | 명시 입력 | 회원 JWT sub 및 INT-USER-001 MEMBER subjectId |
+| content_id | UUID | N | 명시 입력 | 평가한 작품 ID |
+| rating_half_steps | SMALLINT | N | 명시 입력 | API 별점의 두 배인 1~10 정수 |
+| created_at | TIMESTAMPTZ | N | 명시 입력 | 최초 평가 저장 시각 |
+| updated_at | TIMESTAMPTZ | N | 명시 입력 | 마지막 평가 갱신 시각. 최초 저장 시 created_at과 동일 |
+| review_text | TEXT | Y | NULL | 정규화한 선택 한줄평 |
+
+**키·제약**
+
+```sql
+PRIMARY KEY (user_id, content_id)
+FOREIGN KEY (content_id) REFERENCES catalog.contents(content_id) ON DELETE CASCADE
+CHECK (rating_half_steps BETWEEN 1 AND 10)
+CHECK (review_text IS NULL OR char_length(review_text) BETWEEN 1 AND 200)
+```
+
+**처리·삭제/시행 규칙**
+
+- 별점과 한줄평은 복합 키에 원자적으로 갱신한다. reviewText 생략은 기존 값을 유지하고 명시 null은 삭제한다.
+- 작품 영구 삭제 시 평가가 함께 삭제된다. 회원 탈퇴 시 회원 차단과 별점·한줄평 삭제를 같은 트랜잭션으로 처리한다. GUEST 정리는 회원 평가를 삭제하지 않는다.
+- 외부 HTTP 호출 전후로 쓰기 잠금을 유지하지 않는다. 최종 저장 트랜잭션에서 회원 차단·작품 존재·기존 별점을 다시 확인한다.
+- 신작순 날짜는 catalog.contents.initial_release_date를 사용하며 날짜가 없는 작품은 마지막에 둔다.
+
+**다른 서비스 논리 참조**
+
+- user_id → auth_db.auth.accounts.user_id (논리 참조, 물리 FK 없음)
 
 ### catalog.content_external_ids — 공통 작품과 외부 원천 식별자 연결
 

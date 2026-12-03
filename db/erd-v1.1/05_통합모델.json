@@ -2,11 +2,11 @@
   "version": "v1.1",
   "date": "2026-11-06",
   "status": "설계 최종 제출 기준선; PG16 구조·v1.0→v1.1 이행 검증 기록 있음; PG18·검색 함수·업무 무결성·권한·운영 검증은 Phase 3",
-  "scope": "53개 테이블 전체 속성·타입·NULL·기본값·구조제약 및 추가 구현 의무",
+  "scope": "55개 테이블 전체 속성·타입·NULL·기본값·구조제약 및 추가 구현 의무",
   "counts": {
     "auth_db": 9,
-    "chat_db": 14,
-    "content_db": 24,
+    "chat_db": 15,
+    "content_db": 25,
     "ops_db": 6
   },
   "tables": [
@@ -2019,6 +2019,55 @@
       "review_status": "기존 기준 계승"
     },
     {
+      "name": "chat.recommendation_watch_clicks",
+      "title": "추천 작품 시청처 최초 클릭 증명",
+      "fields": [
+        {
+          "name": "actor_id",
+          "type": "UUID",
+          "required": "필수",
+          "default": "명시 입력",
+          "description": "시청처를 클릭한 chat 참가자",
+          "origin": "회원별 작품 별점 DB 계약"
+        },
+        {
+          "name": "content_id",
+          "type": "UUID",
+          "required": "필수",
+          "default": "명시 입력",
+          "description": "추천에 포함된 공용 작품 ID",
+          "origin": "회원별 작품 별점 DB 계약"
+        },
+        {
+          "name": "first_clicked_at",
+          "type": "TIMESTAMPTZ",
+          "required": "필수",
+          "default": "명시 입력",
+          "description": "처음 증명된 시청처 클릭 시각",
+          "origin": "회원별 작품 별점 DB 계약"
+        }
+      ],
+      "constraints": [
+        "PRIMARY KEY (actor_id, content_id)",
+        "FOREIGN KEY (actor_id) REFERENCES chat.participants(actor_id) ON DELETE CASCADE"
+      ],
+      "indexes": [
+        "CREATE INDEX recommendation_watch_clicks_actor_clicked_idx ON chat.recommendation_watch_clicks (actor_id, first_clicked_at DESC, content_id ASC);"
+      ],
+      "rules": [
+        "본인 소유의 성공 추천에 작품이 포함됐는지 검증한다. 링크 확인 후 시청 요약과 증명을 한 트랜잭션으로 저장하며 재클릭 시 최초 시각을 유지한다.",
+        "대화·추천 이력을 삭제해도 증명은 유지한다. 참가자 삭제 시 증명도 함께 삭제한다. 기존 클릭 요약은 소급 변환하지 않는다.",
+        "작품 영구 삭제는 content에서 처리하며 작품 UUID는 재사용하지 않는다."
+      ],
+      "logical": [
+        "content_id → content_db.catalog.contents.content_id (논리 참조, 물리 FK 없음)"
+      ],
+      "database": "chat_db",
+      "coverage": "회원별 작품 별점 DB 계약 전체 속성",
+      "evidence": "회원별_작품_별점_DB_계약.md",
+      "review_status": "DB 계약 반영"
+    },
+    {
       "name": "chat.watch_click_summaries",
       "title": "유효 시청처 클릭의 최초·최근 요약",
       "fields": [
@@ -3373,6 +3422,80 @@
       "coverage": "설계 기준선 전체 속성",
       "evidence": "v2.1 원천 속성 계승 + 11/03 AI 답변/TV 변경 + CN 상세 설계",
       "review_status": "최종 제출 설계 기준선; 구현/이행 검증은 Phase 3"
+    },
+    {
+      "name": "catalog.member_content_ratings",
+      "title": "회원별 작품 별점·한줄평",
+      "fields": [
+        {
+          "name": "user_id",
+          "type": "UUID",
+          "required": "필수",
+          "default": "명시 입력",
+          "description": "회원 JWT sub 및 INT-USER-001 MEMBER subjectId",
+          "origin": "회원별 작품 별점 DB 계약"
+        },
+        {
+          "name": "content_id",
+          "type": "UUID",
+          "required": "필수",
+          "default": "명시 입력",
+          "description": "평가한 작품 ID",
+          "origin": "회원별 작품 별점 DB 계약"
+        },
+        {
+          "name": "rating_half_steps",
+          "type": "SMALLINT",
+          "required": "필수",
+          "default": "명시 입력",
+          "description": "API 별점의 두 배인 1~10 정수",
+          "origin": "회원별 작품 별점 DB 계약"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMPTZ",
+          "required": "필수",
+          "default": "명시 입력",
+          "description": "최초 평가 저장 시각",
+          "origin": "회원별 작품 별점 DB 계약"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMPTZ",
+          "required": "필수",
+          "default": "명시 입력",
+          "description": "마지막 평가 갱신 시각. 최초 저장 시 created_at과 동일",
+          "origin": "회원별 작품 별점 DB 계약"
+        },
+        {
+          "name": "review_text",
+          "type": "TEXT",
+          "required": "선택",
+          "default": "NULL",
+          "description": "정규화한 선택 한줄평",
+          "origin": "회원별 작품 별점 DB 계약"
+        }
+      ],
+      "constraints": [
+        "PRIMARY KEY (user_id, content_id)",
+        "FOREIGN KEY (content_id) REFERENCES catalog.contents(content_id) ON DELETE CASCADE",
+        "CHECK (rating_half_steps BETWEEN 1 AND 10)",
+        "CHECK (review_text IS NULL OR char_length(review_text) BETWEEN 1 AND 200)"
+      ],
+      "indexes": [],
+      "rules": [
+        "별점과 한줄평은 복합 키에 원자적으로 갱신한다. reviewText 생략은 기존 값을 유지하고 명시 null은 삭제한다.",
+        "작품 영구 삭제 시 평가가 함께 삭제된다. 회원 탈퇴 시 회원 차단과 별점·한줄평 삭제를 같은 트랜잭션으로 처리한다. GUEST 정리는 회원 평가를 삭제하지 않는다.",
+        "외부 HTTP 호출 전후로 쓰기 잠금을 유지하지 않는다. 최종 저장 트랜잭션에서 회원 차단·작품 존재·기존 별점을 다시 확인한다.",
+        "신작순 날짜는 catalog.contents.initial_release_date를 사용하며 날짜가 없는 작품은 마지막에 둔다."
+      ],
+      "logical": [
+        "user_id → auth_db.auth.accounts.user_id (논리 참조, 물리 FK 없음)"
+      ],
+      "database": "content_db",
+      "coverage": "회원별 작품 별점 DB 계약 전체 속성",
+      "evidence": "회원별_작품_별점_DB_계약.md",
+      "review_status": "DB 계약 반영"
     },
     {
       "name": "catalog.content_external_ids",
@@ -5489,6 +5612,26 @@
       "parent": "catalog.ott_providers",
       "parent_columns": [
         "ott_provider_id"
+      ]
+    },
+    {
+      "child": "chat.recommendation_watch_clicks",
+      "child_columns": [
+        "actor_id"
+      ],
+      "parent": "chat.participants",
+      "parent_columns": [
+        "actor_id"
+      ]
+    },
+    {
+      "child": "catalog.member_content_ratings",
+      "child_columns": [
+        "content_id"
+      ],
+      "parent": "catalog.contents",
+      "parent_columns": [
+        "content_id"
       ]
     }
   ]
