@@ -1,6 +1,6 @@
 # ureka Validation 기준 문서 v1.0
 
-수정일: 2026-11-06 — 시스템 추천의 최소 장르도 3개로 통일
+수정일: 2026-12-03 — 평가(별점·한줄평) 입력 규칙 추가
 
 프론트엔드와 백엔드는 이 문서의 입력 규칙을 함께 따른다. 서버 검증이 최종 판단이고, 프론트엔드 검증은 입력 안내용이다.
 
@@ -123,6 +123,22 @@ Kotlin은 `codePointCount`, TypeScript는 `[...value].length`로 글자 수를 �
 
 잘못된 커서는 `400 COMMON_INVALID_CURSOR`다. 형식이 틀린 경로 ID는 `404 COMMON_NOT_FOUND`로 처리한다.
 
+### 평가 (별점·한줄평)
+
+API-CONTENT-012·013의 입력이다. 자세한 동작은 [회원별 작품 별점·한줄평 계약](회원별_작품_별점_계약.md)을 따른다.
+
+| 필드 | 필수 | 처리 | 규칙 |
+| --- | --- | --- | --- |
+| `rating` | 예 | 변환 없음 | JSON 숫자. 0.5~5의 0.5 단위 10개 값 |
+| `reviewText` | 선택 | 금지 문자 검사 후 NFC 변환, trim | 1~200자, 줄바꿈 허용. 생략은 기존 값 유지, null은 삭제 |
+| `sort` | 선택 | 변환 없음 | `created-desc`, `rating-desc`, `rating-asc`, `release-desc`. 기본 `created-desc` |
+| `page` | 선택 | 변환 없음 | 양의 정수, 기본 1 |
+
+- `reviewText`의 금지 문자(줄바꿈을 제외한 제어문자, 짝 없는 서로게이트)는 trim 전에 검사한다. 양끝에 탭이 있으면 지우지 않고 거부한다.
+- `reviewText`의 trim은 양끝의 Unicode White_Space 문자를 제거한다.
+- NFD로 입력한 한글 200자는 NFC 변환 후 200자로 세어 받는다.
+- 별점 저장(API-CONTENT-012)의 작품 ID는 위 경로 ID 규칙의 예외다. 형식이 틀리면 계약대로 `400 COMMON_INVALID_INPUT`이다.
+
 ## 관리자
 
 아래 규칙은 관리 서비스를 구현할 때 적용한다.
@@ -165,6 +181,8 @@ Kotlin은 `codePointCount`, TypeScript는 `[...value].length`로 글자 수를 �
 | 러닝타임 | 0, 600, `min = max` | -1, 601, `min > max` |
 | 검색어 | 1자, 100자 | 공백만, 101자, 줄바꿈 |
 | `limit` | 1, 100 | 0, 101, 문자열 |
+| `rating` | 0.5, 5 | 0, 5.5, 0.25 단위, 문자열, null |
+| 한줄평 `reviewText` | 1자, 200자, NFD 한글 200자, 줄바꿈 포함 | 공백만, 201자, 탭 포함(양끝 포함), U+0000 |
 
 ## recommend-rag-v1 후속 검증 (2026-11-16 박준우(AI) 결정)
 
