@@ -1570,6 +1570,14 @@ CHECK (rating_half_steps BETWEEN 1 AND 10)
 CHECK (review_text IS NULL OR char_length(review_text) BETWEEN 1 AND 200)
 ```
 
+**추가 인덱스**
+
+```sql
+CREATE INDEX member_content_ratings_content_id_idx ON catalog.member_content_ratings (content_id);
+```
+
+작품 영구 삭제 시 연쇄 삭제할 평가 행을 `content_id`로 찾는 데 사용한다.
+
 **처리·삭제/시행 규칙**
 
 - 별점과 한줄평은 복합 키에 원자적으로 갱신한다. reviewText 생략은 기존 값을 유지하고 명시 null은 삭제한다.

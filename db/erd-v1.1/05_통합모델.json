@@ -3482,7 +3482,9 @@
         "CHECK (rating_half_steps BETWEEN 1 AND 10)",
         "CHECK (review_text IS NULL OR char_length(review_text) BETWEEN 1 AND 200)"
       ],
-      "indexes": [],
+      "indexes": [
+        "CREATE INDEX member_content_ratings_content_id_idx ON catalog.member_content_ratings (content_id);"
+      ],
       "rules": [
         "별점과 한줄평은 복합 키에 원자적으로 갱신한다. reviewText 생략은 기존 값을 유지하고 명시 null은 삭제한다.",
         "작품 영구 삭제 시 평가가 함께 삭제된다. 회원 탈퇴 시 회원 차단과 별점·한줄평 삭제를 같은 트랜잭션으로 처리한다. GUEST 정리는 회원 평가를 삭제하지 않는다.",

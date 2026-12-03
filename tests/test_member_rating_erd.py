@@ -24,7 +24,10 @@ EXPECTED = {
             "CHECK (rating_half_steps BETWEEN 1 AND 10)",
             "CHECK (review_text IS NULL OR char_length(review_text) BETWEEN 1 AND 200)",
         ],
-        [],
+        [
+            "CREATE INDEX member_content_ratings_content_id_idx "
+            "ON catalog.member_content_ratings (content_id);"
+        ],
         "content_id",
         "catalog.contents",
     ),
