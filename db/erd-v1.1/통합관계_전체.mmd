@@ -25,6 +25,7 @@ chat__subject_cleanup_receipts["chat.subject_cleanup_receipts"]
 chat__user_content_states["chat.user_content_states"]
 chat__user_ott_providers["chat.user_ott_providers"]
 chat__watch_click_summaries["chat.watch_click_summaries"]
+chat__recommendation_watch_clicks["chat.recommendation_watch_clicks"]
 end
 subgraph content_db["content_db"]
 catalog__preference_options["catalog.preference_options"]
@@ -32,6 +33,7 @@ catalog__recent_searches["catalog.recent_searches"]
 catalog__search_daily_counts["catalog.search_daily_counts"]
 catalog__subject_cleanup_receipts["catalog.subject_cleanup_receipts"]
 catalog__contents["catalog.contents"]
+catalog__member_content_ratings["catalog.member_content_ratings"]
 catalog__content_external_ids["catalog.content_external_ids"]
 catalog__collections["catalog.collections"]
 catalog__movie_details["catalog.movie_details"]
@@ -86,12 +88,14 @@ chat__participants -->|"FK"| chat__recommendation_runs
 chat__participants -->|"FK"| chat__user_content_states
 chat__participants -->|"FK"| chat__user_ott_providers
 chat__participants -->|"FK"| chat__watch_click_summaries
+chat__participants -->|"FK CASCADE"| chat__recommendation_watch_clicks
 catalog__preference_options -->|"FK"| catalog__preference_options
 catalog__preference_options -->|"CONTENT_TYPE (kind, code) FK"| catalog__contents
 ops__incidents -->|"FK"| ops__alerts
 ops__incidents -->|"FK"| ops__incident_features
 ops__incidents -->|"FK"| ops__incident_timeline
 catalog__contents -->|"FK"| catalog__content_external_ids
+catalog__contents -->|"FK CASCADE"| catalog__member_content_ratings
 catalog__contents -->|"FK"| catalog__movie_details
 catalog__collections -->|"FK"| catalog__movie_details
 catalog__contents -->|"FK"| catalog__tv_series_details
@@ -116,3 +120,5 @@ catalog__contents -->|"FK"| ingest__ingestion_ott_observations
 catalog__ott_providers -->|"FK"| ingest__ingestion_ott_observations
 catalog__contents -. "content UUID 논리 참조" .-> chat__recommendation_items
 catalog__ott_providers -. "OTT UUID 논리 참조" .-> chat__user_ott_providers
+catalog__contents -. "content UUID 논리 참조" .-> chat__recommendation_watch_clicks
+auth__accounts -. "회원 UUID 논리 참조" .-> catalog__member_content_ratings

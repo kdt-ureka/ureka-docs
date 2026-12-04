@@ -356,6 +356,13 @@ COMMENT ON COLUMN chat.watch_click_summaries.content_id IS '작품 내부 ID / �
 COMMENT ON COLUMN chat.watch_click_summaries.first_clicked_at IS '첫 유효 클릭 / 일반 ERD v0.0.18 계승';
 COMMENT ON COLUMN chat.watch_click_summaries.last_clicked_at IS '가장 최근 새 클릭 / 일반 ERD v0.0.18 계승';
 COMMENT ON COLUMN chat.watch_click_summaries.last_ott_provider_id IS '최근 검증된 시청처 ID; catalog.ott_providers의 공통UUID 논리참조(다른DB 물리FK 없음) / 일반 ERD v0.0.18 계승';
+CREATE TABLE chat.recommendation_watch_clicks (
+    actor_id UUID NOT NULL,
+    content_id UUID NOT NULL,
+    first_clicked_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    PRIMARY KEY (actor_id, content_id)
+);
+
 ALTER TABLE chat.chat_requests ADD FOREIGN KEY (conversation_id, actor_id, persona_id) REFERENCES chat.conversations(conversation_id, actor_id, persona_id) ON DELETE CASCADE;
 ALTER TABLE chat.chat_requests ADD FOREIGN KEY (user_message_id, conversation_id) REFERENCES chat.messages(message_id, conversation_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED;
 ALTER TABLE chat.chat_requests ADD FOREIGN KEY (assistant_message_id, conversation_id) REFERENCES chat.messages(message_id, conversation_id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED;
@@ -399,5 +406,8 @@ CREATE TRIGGER touch_updated_at BEFORE UPDATE ON chat.participants FOR EACH ROW 
 CREATE TRIGGER touch_updated_at BEFORE UPDATE ON chat.personas FOR EACH ROW EXECUTE FUNCTION chat.touch_updated_at();
 CREATE TRIGGER touch_updated_at BEFORE UPDATE ON chat.user_content_states FOR EACH ROW EXECUTE FUNCTION chat.touch_updated_at();
 CREATE TRIGGER touch_updated_at BEFORE UPDATE ON chat.user_ott_providers FOR EACH ROW EXECUTE FUNCTION chat.touch_updated_at();
+ALTER TABLE chat.recommendation_watch_clicks ADD FOREIGN KEY (actor_id) REFERENCES chat.participants(actor_id) ON DELETE CASCADE;
+CREATE INDEX recommendation_watch_clicks_page_idx ON chat.recommendation_watch_clicks (actor_id, first_clicked_at DESC, content_id ASC);
+
 COMMIT;
 -- 이 파일은 구조만 생성. 실제 검색/활성화/최종화 함수와 권한은 Phase3에서 별도 구현/검증.
