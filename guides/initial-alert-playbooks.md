@@ -22,7 +22,7 @@
 |---|---|---|
 | `ScrapeTargetDown` | `up == 0`, 5분 유지 | 등록된 대상 수집 실패. 서비스 장애일 수도 있고 인증·TLS·정책·관측 자체 문제일 수도 있음. discovery에서 대상이 아예 사라지면 `up=0`이 남지 않아 탐지하지 못할 수 있음 |
 | `PodRestarted` | Pod별 `increase(kube_pod_container_status_restarts_total[15m])` 합계가 0보다 큼, 2분 유지 | 최근 15분 창의 컨테이너 재시작 증가. 증가값은 보간 때문에 소수일 수 있음. Pod 교체는 새 시계열이므로 이전 Pod 재시작과 같지 않음. 실제 원인이 OOM인지 별도 확인 |
-| `PodMemoryNearLimit` | Pod별 working set / Pod별 memory limit 합계가 0.85보다 큼, 10분 유지 | working set과 한도의 비교. JVM heap 비율이나 정확한 네이티브 사용량이 아님. 일부 컨테이너 limit 누락·0·지표 단절이면 분모가 불완전해져 과대/누락 경보 가능 |
+| `PodMemoryNearLimit` | Pod별 working set / Pod별 memory limit 합계가 0.8보다 큼(80%), 10분 유지 (gitops#137에서 0.85→0.8) | working set과 한도의 비교. JVM heap 비율이나 정확한 네이티브 사용량이 아님. 일부 컨테이너 limit 누락·0·지표 단절이면 분모가 불완전해져 과대/누락 경보 가능 |
 
 세 규칙의 `severity=warning`은 초안 label이다. 사용자 영향도나 대응 등급을 자동으로 확정하지 않는다. 수집 실패와 실제 사용자 실패, 예정된 배포와 예상치 못한 재시작을 구분한다. 알림 전달이 시작되면 영향 범위·반복 빈도·대응 시간을 보고 지속 시간과 임계값을 조정한다.
 
@@ -34,6 +34,12 @@
 | `ContainerStuckWaiting` | 크래시 반복, 이미지 다운로드 또는 컨테이너 설정 오류로 3분 대기 (critical) | [Pod 크래시·시작 실패](#pod-crash) |
 | `NodeNotReady` | 노드의 Ready 상태가 5분간 true가 아님 (critical) | [노드 준비 상태·메모리 예약률](#node-health) |
 | `NodeMemoryRequestsHigh` | 전체 노드 기준 메모리 예약률 85% 초과가 10분 지속 (warning) | [노드 준비 상태·메모리 예약률](#node-health) |
+
+### gitops#137에서 추가한 규칙
+
+| 알림 | 조건 | 대응 |
+|---|---|---|
+| `PodCpuNearLimit` | Pod별 CPU 사용량(`rate` 5분) / Pod별 CPU limit 합계가 0.8보다 큼(80%), 10분 지속 (warning) | [CPU 한도 접근](#pod-cpu-near-limit) |
 
 ## 3. 공통 초동 확인·증거
 
@@ -151,6 +157,23 @@ kubectl --context default -n "$incident_namespace" get pod "$incident_pod" -o js
 한도를 올리기 전에 증가 원인과 노드 여유·request 합계·현재 부하를 준혁·규진과 확인한다. 한도만 올려 노드 전체가 부족해지는 결정을 하지 않는다. 실제 변경은 Git의 승인된 values로 진행한다.
 
 정상 비율 회복 외에 분모가 사라지거나 커져서 비율만 내려갔는지, Pod가 교체됐는지 확인한다. 사용자 영향 해소·Ready·추가 OOM 없음과 관측 정상 갱신을 같이 기록한다. 동일 작업 조건에서 15분 이상 안정 관찰은 **검토할 제안**이며 부하 실험이나 자동 적용을 허가하지 않는다.
+
+<a name="pod-cpu-near-limit"></a>
+
+## 6-1. PodCpuNearLimit — CPU 한도 접근
+
+- **증상** — Pod의 CPU 사용량이 설정된 CPU limit의 80%를 10분 넘게 유지한다. **CPU는 limit에 닿아도 컨테이너가 죽지 않는다.** 메모리와 달리 OOMKilled·재시작이 없고, 대신 CPU 시간이 잘려(스로틀) 응답이 느려진다. 그래서 재시작 알림 없이 지연만 늘 수 있다.
+- **확인할 곳** — Grafana **Ureka 서비스 상태**의 **Pod CPU**, **Ureka EC2 Pod and application metrics**의 **Pod CPU (cores)**·**Pod CPU request**·**Pod CPU limit**을 같은 Pod·시간대로 비교한다. 지연이 의심되면 **Ureka 지연·비용**의 **auth·content 평균 응답 시간**을 함께 본다. 현재 대시보드에는 스로틀 횟수 패널이 없으므로, 느려짐은 응답 시간과 사용량 추이로 판단한다.
+- **분모 확인** — 알림은 Pod 합계다. 일부 컨테이너에 CPU limit이 없거나 0이면 분모가 작아져 비율이 왜곡되거나 알림이 빠질 수 있다. 아래 명령으로 컨테이너별 request·limit을 확인한다.
+
+```sh
+kubectl --context default -n "$incident_namespace" top pod "$incident_pod" --containers
+kubectl --context default -n "$incident_namespace" get pod "$incident_pod" -o jsonpath='{range .spec.containers[*]}{.name}{"\t"}{.resources.requests.cpu}{"\t"}{.resources.limits.cpu}{"\n"}{end}'
+```
+
+- **원인 후보** — 새 배포 이후 처리량 증가, 적재·검색 같은 무거운 작업, 요청 급증, 기동 직후의 일시적 사용량 증가, limit이 실제 부하보다 낮게 잡힌 경우.
+- **조치** — 증가 시점과 배포·Job 이력을 대조해 서비스 담당과 원인을 좁힌다. limit 상향은 노드 여유와 request 합계를 준혁·규진과 확인한 뒤 GitOps로 진행한다. 이 문서에서 재시작·스케일·limit 변경을 직접 하지 않는다.
+- **다시 확인** — CPU 비율이 80% 아래로 내려왔는지, 응답 시간이 평소 수준으로 돌아왔는지 확인한다. limit이 바뀌어 비율만 내려간 것인지도 함께 기록한다.
 
 ## 7. 점검·해제·에스컬레이션 초안
 
