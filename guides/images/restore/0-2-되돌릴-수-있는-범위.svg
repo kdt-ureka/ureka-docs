@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="260" viewBox="0 0 560 260" font-family="system-ui, sans-serif">
+  <rect width="560" height="260" fill="#ffffff"/>
+  <text x="280" y="26" text-anchor="middle" font-size="16" font-weight="600" fill="#1a1a1a">되돌릴 수 있는 범위 (예: 보관 기간 2일, 지금 12/10 15:10)</text>
+  <line x1="20" y1="130" x2="540" y2="130" stroke="#333333" stroke-width="2"/>
+  <circle cx="50" cy="130" r="8" fill="#2e8540"/>
+  <text x="50" y="166" text-anchor="middle" font-size="14" fill="#2e8540" font-weight="600">수동 스냅샷</text>
+  <text x="50" y="184" text-anchor="middle" font-size="14" fill="#2e8540">12/05 11:00</text>
+  <rect x="140" y="116" width="330" height="28" fill="#3557d4" opacity="0.3" stroke="#3557d4"/>
+  <text x="305" y="104" text-anchor="middle" font-size="14" fill="#1a1a1a" font-weight="600">범위: 이 안의 아무 시각</text>
+  <text x="140" y="166" text-anchor="middle" font-size="14" fill="#1a1a1a">12/08 15:10</text>
+  <text x="140" y="184" text-anchor="middle" font-size="14" fill="#555555">지금 − 2일</text>
+  <line x1="300" y1="110" x2="300" y2="150" stroke="#555555" stroke-width="2" stroke-dasharray="4 3"/>
+  <text x="300" y="166" text-anchor="middle" font-size="14" fill="#555555">04:00 사본</text>
+  <text x="300" y="184" text-anchor="middle" font-size="14" fill="#555555">(경계 아님)</text>
+  <line x1="450" y1="108" x2="450" y2="152" stroke="#c2780a" stroke-width="3"/>
+  <text x="420" y="210" text-anchor="middle" font-size="14" fill="#c2780a" font-weight="600">넣은 값 15:00</text>
+  <text x="485" y="166" text-anchor="middle" font-size="14" fill="#1a1a1a">최신 15:05</text>
+  <line x1="520" y1="112" x2="520" y2="148" stroke="#1a1a1a" stroke-width="2"/>
+  <text x="525" y="96" text-anchor="middle" font-size="14" fill="#1a1a1a">지금</text>
+  <text x="280" y="244" text-anchor="middle" font-size="14" fill="#555555">범위 밖 시각을 넣으면 AWS가 거절. 수동 스냅샷은 범위와 상관없이 그 시각으로만</text>
+</svg>

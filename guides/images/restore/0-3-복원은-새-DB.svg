@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="250" viewBox="0 0 560 250" font-family="system-ui, sans-serif">
+  <rect width="560" height="250" fill="#ffffff"/>
+  <text x="280" y="26" text-anchor="middle" font-size="16" font-weight="600" fill="#1a1a1a">복원은 항상 새 DB를 만든다. 원본은 그대로</text>
+  <rect x="30" y="60" width="120" height="44" rx="6" fill="#ffffff" stroke="#333333" stroke-width="2"/>
+  <text x="90" y="88" text-anchor="middle" font-size="14" fill="#1a1a1a">앱</text>
+  <rect x="210" y="60" width="140" height="44" rx="6" fill="#ffffff" stroke="#333333" stroke-width="2"/>
+  <text x="280" y="88" text-anchor="middle" font-size="14" fill="#1a1a1a">원본 주소</text>
+  <rect x="400" y="60" width="140" height="44" rx="6" fill="#dce4fa" stroke="#3557d4" stroke-width="2"/>
+  <text x="470" y="88" text-anchor="middle" font-size="14" fill="#1a1a1a">원본 DB</text>
+  <line x1="150" y1="82" x2="204" y2="82" stroke="#333333" stroke-width="2"/>
+  <polygon points="204,76 214,82 204,88" fill="#333333"/>
+  <line x1="350" y1="82" x2="394" y2="82" stroke="#333333" stroke-width="2"/>
+  <polygon points="394,76 404,82 394,88" fill="#333333"/>
+  <line x1="470" y1="104" x2="470" y2="150" stroke="#c2780a" stroke-width="2" stroke-dasharray="5 3"/>
+  <polygon points="464,146 470,156 476,146" fill="#c2780a"/>
+  <text x="478" y="132" font-size="14" fill="#c2780a">복원</text>
+  <rect x="370" y="158" width="180" height="44" rx="6" fill="#fdf0dc" stroke="#c2780a" stroke-width="2"/>
+  <text x="460" y="186" text-anchor="middle" font-size="14" fill="#1a1a1a">새 DB (새 이름, 새 주소)</text>
+  <text x="280" y="234" text-anchor="middle" font-size="14" fill="#555555">AWS는 앱의 접속 주소를 바꾸지 않는다. 앱은 계속 원본에 붙는다</text>
+</svg>

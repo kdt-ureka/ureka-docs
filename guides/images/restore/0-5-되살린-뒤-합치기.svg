@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="280" viewBox="0 0 400 280" font-family="system-ui, sans-serif">
+  <rect width="400" height="280" fill="#ffffff"/>
+  <text x="200" y="22" text-anchor="middle" font-size="15" font-weight="600" fill="#1a1a1a">15:03 회원 표 삭제, 15:02로 시점 복구, 지금 15:30</text>
+  <rect x="14" y="42" width="176" height="120" rx="8" fill="#dce4fa" stroke="#3557d4" stroke-width="2"/>
+  <text x="102" y="64" text-anchor="middle" font-size="14" font-weight="600" fill="#1a1a1a">원본</text>
+  <text x="26" y="92" font-size="14" fill="#cc3333">✗ 회원 표</text>
+  <text x="26" y="116" font-size="14" fill="#2e8540">✓ 15:03~15:30 주문</text>
+  <text x="26" y="140" font-size="14" fill="#2e8540">✓ 나머지 표</text>
+  <rect x="210" y="42" width="176" height="120" rx="8" fill="#fdf0dc" stroke="#c2780a" stroke-width="2"/>
+  <text x="298" y="64" text-anchor="middle" font-size="14" font-weight="600" fill="#1a1a1a">새 DB (15:02)</text>
+  <text x="222" y="92" font-size="14" fill="#2e8540">✓ 회원 표</text>
+  <text x="222" y="116" font-size="14" fill="#cc3333">✗ 15:03~15:30 주문</text>
+  <text x="222" y="140" font-size="14" fill="#2e8540">✓ 나머지 표</text>
+  <path d="M 222 88 C 200 70, 190 70, 172 86" stroke="#c2780a" stroke-width="2" fill="none"/>
+  <polygon points="168,80 166,92 178,88" fill="#c2780a"/>
+  <text x="200" y="190" text-anchor="middle" font-size="14" fill="#1a1a1a"><tspan font-weight="600">A</tspan>: 원본을 그대로 쓰고, 새 DB에서 회원 표만 가져옴</text>
+  <text x="200" y="214" text-anchor="middle" font-size="14" fill="#1a1a1a"><tspan font-weight="600">B</tspan>: 새 DB로 갈아타고, 원본에만 있는 주문을 옮김</text>
+  <text x="200" y="248" text-anchor="middle" font-size="14" fill="#555555">AWS가 자동으로 맞춰 주지 않음. 사람이 판단</text>
+</svg>

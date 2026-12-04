@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="270" viewBox="0 0 400 270" font-family="system-ui, sans-serif">
+  <rect width="400" height="270" fill="#ffffff"/>
+  <text x="200" y="22" text-anchor="middle" font-size="15" font-weight="600" fill="#1a1a1a">정기 복원 확인 (예: 매달 1번)</text>
+  <rect x="20" y="44" width="160" height="50" rx="8" fill="#dce4fa" stroke="#3557d4" stroke-width="2"/>
+  <text x="100" y="66" text-anchor="middle" font-size="14" fill="#1a1a1a">1. 새 DB에 복원</text>
+  <text x="100" y="84" text-anchor="middle" font-size="13" fill="#555555">원본은 그대로</text>
+  <rect x="220" y="44" width="160" height="50" rx="8" fill="#ffffff" stroke="#333333" stroke-width="2"/>
+  <text x="300" y="66" text-anchor="middle" font-size="14" fill="#1a1a1a">2. 확인 쿼리</text>
+  <text x="300" y="84" text-anchor="middle" font-size="13" fill="#555555">기대값과 비교</text>
+  <rect x="220" y="150" width="160" height="50" rx="8" fill="#ffffff" stroke="#333333" stroke-width="2"/>
+  <text x="300" y="172" text-anchor="middle" font-size="14" fill="#1a1a1a">3. 기록</text>
+  <text x="300" y="190" text-anchor="middle" font-size="13" fill="#555555">통과·실패, RTO</text>
+  <rect x="20" y="150" width="160" height="50" rx="8" fill="#fdf0dc" stroke="#c2780a" stroke-width="2"/>
+  <text x="100" y="172" text-anchor="middle" font-size="14" fill="#1a1a1a">4. 새 DB 지우기</text>
+  <text x="100" y="190" text-anchor="middle" font-size="13" fill="#555555">켜 둔 만큼 돈</text>
+  <line x1="180" y1="69" x2="212" y2="69" stroke="#333333" stroke-width="2"/><polygon points="212,63 220,69 212,75" fill="#333333"/>
+  <line x1="300" y1="94" x2="300" y2="142" stroke="#333333" stroke-width="2"/><polygon points="294,142 300,150 306,142" fill="#333333"/>
+  <line x1="220" y1="175" x2="188" y2="175" stroke="#333333" stroke-width="2"/><polygon points="188,169 180,175 188,181" fill="#333333"/>
+  <path d="M 100 150 L 100 102" stroke="#999999" stroke-width="2" stroke-dasharray="5 4" fill="none"/><polygon points="94,104 100,96 106,104" fill="#999999"/>
+  <text x="108" y="128" font-size="13" fill="#999999">다음 달 다시</text>
+  <text x="200" y="232" text-anchor="middle" font-size="14" fill="#1a1a1a">"백업이 있다" ≠ "되살릴 수 있다"</text>
+  <text x="200" y="254" text-anchor="middle" font-size="14" fill="#555555">실제로 되살려 봐야 사고 전에 안다</text>
+</svg>
