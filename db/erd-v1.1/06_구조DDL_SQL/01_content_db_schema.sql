@@ -642,6 +642,18 @@ COMMENT ON COLUMN catalog.search_daily_counts.query IS '정규화한 검색어 /
 COMMENT ON COLUMN catalog.search_daily_counts.search_count IS '해당 날짜 검색 횟수 / v0.0.21 제품 결정';
 CREATE INDEX catalog_search_daily_counts_idx_1 ON catalog.search_daily_counts (search_date, search_count DESC);
 
+CREATE TABLE catalog.member_content_ratings (
+    user_id UUID NOT NULL,
+    content_id UUID NOT NULL,
+    rating_half_steps SMALLINT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL,
+    review_text TEXT,
+    PRIMARY KEY (user_id, content_id),
+    CHECK (rating_half_steps BETWEEN 1 AND 10),
+    CHECK (review_text IS NULL OR char_length(review_text) BETWEEN 1 AND 200)
+);
+
 ALTER TABLE catalog.preference_options ADD FOREIGN KEY (parent_option_id) REFERENCES catalog.preference_options(option_id) ON DELETE RESTRICT;
 ALTER TABLE catalog.content_external_ids ADD FOREIGN KEY (content_id, media_type) REFERENCES catalog.contents(content_id, media_type) ON DELETE RESTRICT;
 ALTER TABLE catalog.movie_details ADD FOREIGN KEY (content_id, media_type) REFERENCES catalog.contents(content_id, media_type) ON DELETE CASCADE;
@@ -688,5 +700,8 @@ CREATE TRIGGER touch_updated_at BEFORE UPDATE ON catalog.collections FOR EACH RO
 CREATE TRIGGER touch_updated_at BEFORE UPDATE ON catalog.ott_providers FOR EACH ROW EXECUTE FUNCTION catalog.touch_updated_at();
 CREATE TRIGGER touch_updated_at BEFORE UPDATE ON rag.content_search_documents FOR EACH ROW EXECUTE FUNCTION catalog.touch_updated_at();
 CREATE TRIGGER touch_updated_at BEFORE UPDATE ON rag.content_embeddings FOR EACH ROW EXECUTE FUNCTION catalog.touch_updated_at();
+ALTER TABLE catalog.member_content_ratings ADD FOREIGN KEY (content_id) REFERENCES catalog.contents(content_id) ON DELETE CASCADE;
+CREATE INDEX member_content_ratings_content_id_idx ON catalog.member_content_ratings (content_id);
+
 COMMIT;
 -- 이 파일은 구조만 생성. 실제 검색/활성화/최종화 함수와 권한은 Phase3에서 별도 구현/검증.
