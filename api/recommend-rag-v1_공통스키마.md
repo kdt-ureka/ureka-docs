@@ -12,7 +12,7 @@
 
 ## 2. 요청
 
-`watchedContentIds`, `previousConditionNoticeCode`, `previousChangeNotApplied`를 제외한 아래 필드는 모두 필수다. `watchedContentIds`는 선택이며 생략하면 빈 배열과 같고 명시 null은 허용하지 않는다. 나머지 두 선택 필드는 생략을 허용하고 명시 null을 허용하지 않으며 규칙은 아래와 5.1절이다. 이 선택 필드들만 생략한 요청도 유효하다. 조건 객체 안의 개별 속성은 선택이다.
+`watchedContentIds`, `clickPreference`, `previousConditionNoticeCode`, `previousChangeNotApplied`를 제외한 아래 필드는 모두 필수다. `watchedContentIds`는 선택이며 생략하면 빈 배열과 같고 명시 null은 허용하지 않는다. 나머지 두 선택 필드는 생략을 허용하고 명시 null을 허용하지 않으며 규칙은 아래와 5.1절이다. 이 선택 필드들만 생략한 요청도 유효하다. 조건 객체 안의 개별 속성은 선택이다.
 
 | 필드 | 타입·허용값 |
 |---|---|
@@ -29,6 +29,7 @@
 | previousChangeNotApplied | **선택**. 같은 대화에서 가장 최근에 완료된 assistant 응답이 `CONDITION_LIMIT_EXCEEDED` 또는 `CONDITION_TARGET_UNSPECIFIED`(5.1절)이고 그 앞의 적용된 해석을 `previousInterpretation`으로 복원했을 때만 chat이 보내는 JSON boolean `true`. `false`·명시 null·`true`가 아닌 값(`1`, `1.0`, 문자열 `"true"`)은 허용하지 않는다. `previousConditionNoticeCode`와 함께 보내지 않는다. 규칙은 아래와 5.1절 |
 | excludedContentIds | UUID[]; 이번 요청에서 제외가 **확정**된 작품(CHAT은 같은 대화에서 이미 추천한 작품, GENRE는 직전 성공 추천 등). 시청 이력이라는 사유만으로는 추가하지 않는다. 합집합 상한은 아래 절 |
 | watchedContentIds | UUID[]; **선택**, 생략하면 빈 배열과 같다. chat이 소유한 본인 시청 클릭 작품 ID(조건부 제외 후보). 합집합 상한은 아래 절 |
+| clickPreference | **선택** (구현 전 계약). CHAT 요청에서만 chat이 보내는 클릭 취향 요약이며, INT-CONTENT-005 응답을 그대로 담는다: `{version: literal click-pref-v1, clicks: [{contentId: UUID, weight: 양의 정수}] (1~30개, contentId 중복 없음), ignoredContentIds: UUID[] (0~200개), computedAt: 문자열}`. 생략하면 클릭 취향이 없는 것으로 본다. 명시 null은 허용하지 않는다. GENRE 요청에 있으면 400 `COMMON_INVALID_INPUT`이다. recommend는 값을 고치지 않고 검색 함수에 넘긴다. 검색 함수 v3(ureka-docs#153)이 적용되기 전에는 받기만 하고 쓰지 않는다. 상세는 [클릭 취향 계약](회원별_클릭_취향_계약.md) |
 | targetCount | 정수 literal 3 |
 
 chat은 기존 복원 규칙으로 `previousInterpretation`을 가져올 메시지를 선택한다. 선택한 메시지가 같은 대화에서 가장 최근에 완료된 assistant 응답이면서 `CONDITION_NOTICE`일 때만 그 메시지에서 함께 조회한 `previousConditionNoticeCode`를 보낸다. 가장 최근 완료 응답을 판단할 때는 `OUT_OF_SCOPE`처럼 이전 해석 복원 후보에서 제외하는 응답도 포함한다. 선택한 메시지 이후에 다른 assistant 응답이 완료됐다면 이전 해석은 그대로 전달하고 코드를 생략한다. 일반 추천·되묻기·`GENRE`·이전 해석 없음·코드가 없는 기존 이력에서도 코드를 생략하며, 다른 메시지의 코드를 찾아 결합하지 않는다.
