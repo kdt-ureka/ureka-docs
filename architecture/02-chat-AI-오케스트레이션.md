@@ -42,7 +42,7 @@ URL POST /internal/v1/recommendations는 유지한다. 새 contractVersion은 re
 | previousInterpretation | null 또는 schemaVersion=interpretation-v1, intent, filters, semanticQuery, conditionSources, effectiveConditions를 가진 검증 상태. 최대32KiB UTF-8 JSON |
 | previousConditionNoticeCode | 선택. 이전 해석을 가져온 메시지가 같은 대화에서 가장 최근에 완료된 assistant 응답이면서 CONDITION_NOTICE일 때만 chat이 보내는 안내 코드(enum 4개). 생략 허용, 명시 null 불허. 규칙은 [공통 스키마](../api/recommend-rag-v1_공통스키마.md) 2절·5.1절 |
 | previousChangeNotApplied | 선택. 가장 최근에 완료된 assistant 응답이 상한 초과 안내(CONDITION_LIMIT_EXCEEDED) 또는 대상 불명 안내(CONDITION_TARGET_UNSPECIFIED)이고 그 앞의 유효한 이전 추천·수정 해석을 복원했을 때만 chat이 보내는 JSON boolean true. `previousConditionNoticeCode`와 함께 보내지 않는다. 규칙은 [공통 스키마](../api/recommend-rag-v1_공통스키마.md) 2절·5.1절 |
-| excludedContentIds | 중복 없는 UUID. 직전 성공 추천 다음1회 제외 같은 확정 제외. 시청 이력이라는 사유만으로는 추가하지 않으며 시청 작품이라도 확정 제외 사유가 있으면 유지한다. watchedContentIds와 ID가 겹쳐도 되고 합집합으로 계산한다 |
+| excludedContentIds | 중복 없는 UUID. 이미 추천한 작품 같은 확정 제외(CHAT은 같은 대화에서 추천한 작품 전체, GENRE는 직전 성공 추천 다음 1회. 범위와 상한은 [공통 스키마](../api/recommend-rag-v1_공통스키마.md) 2절). 시청 이력이라는 사유만으로는 추가하지 않으며 시청 작품이라도 확정 제외 사유가 있으면 유지한다. watchedContentIds와 ID가 겹쳐도 되고 합집합으로 계산한다 |
 | watchedContentIds | 선택. chat 소유 시청 클릭 작품 ID(조건부 제외 후보). recommend가 최종 excludeWatched=true일 때만 적용. 두 목록의 합집합 최대1000, 전달 규칙은 [공통 스키마](../api/recommend-rag-v1_공통스키마.md) 2절 |
 | targetCount | 3 고정 |
 | preferences | 기존 genreIds/ottProviderIds/eraIds UUID 배열. 선택지 검증은 서비스 카탈로그 기준 |
@@ -148,6 +148,8 @@ API 발행 루프는 기한이 지난 미발행 요청을 마감할 수 있다. 
 
 2026-11-17 나종원(AI) docs#51 반영: 시청 제외 목록을 확정 제외(excludedContentIds)와 조건부 시청 목록(watchedContentIds)으로 분리, 해석 시청 제외 의도, 조회 실패·상한 규칙 명시.
 
+2026-12-07 나종원(AI) docs#145 반영: CHAT의 확정 제외를 직전 추천 한 번분에서 같은 대화에서 추천한 작품 전체로 변경(chat 구현 뒤 적용). GENRE는 그대로.
+
 ## 회원의 여러 채팅 대화
 
-같은 대화에서 PROCESSING은 최대 한 건이다. 같은 회원의 다른 대화는 동시에 접수할 수 있다. 이전 해석과 직전 추천·일회성 제외 문맥을 대화 ID로 제한하고 일일 사용량은 회원이 공유한다. 접수·마감과 DB/SQS 운영의 나머지 조건은 기존 계약을 유지한다. [API와 컷오버 계약](../api/회원별_채팅_대화_계약.md)
+같은 대화에서 PROCESSING은 최대 한 건이다. 같은 회원의 다른 대화는 동시에 접수할 수 있다. 이전 해석과 직전 추천·추천 제외 문맥을 대화 ID로 제한하고 일일 사용량은 회원이 공유한다. 접수·마감과 DB/SQS 운영의 나머지 조건은 기존 계약을 유지한다. [API와 컷오버 계약](../api/회원별_채팅_대화_계약.md)
