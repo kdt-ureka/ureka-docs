@@ -120,8 +120,8 @@ python -m pip install --no-deps -e .
 
 | 저장소 | 실행 | 비고 |
 |---|---|---|
-| chat | `python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8082` | 필수 환경 변수 없음. 업무 API·DB 연결은 아직 없음 |
-| recommend | `python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000` | `MOCK_MODE=true`(기본)면 키·DB 없이 mock SSE. 실제 파이프라인 미구현 |
+| chat | `python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8082` | `DATABASE_URL`(PostgreSQL)과 `RECOMMEND_COMPLETION_RESERVE_SECONDS`가 필요합니다. 기본 인증 방식(`AUTH_CONTRACT_MODE=jwt`)에서는 `JWT_PUBLIC_KEY` 또는 `JWT_PUBLIC_KEY_FILE`도 필요합니다. 하나라도 없으면 `/readyz`가 503입니다. 전체 목록은 ureka-chat `README.md`의 "인증과 환경 변수"에 있습니다 |
+| recommend | `python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000` | `MOCK_MODE=true`(기본)면 키·DB 없이 정해진 JSON 응답을 돌려줍니다. 실제 모드(`MOCK_MODE=false`)는 `SEARCH_ENABLED`(기본 꺼짐)를 켜야 검색까지 이어지고, 꺼져 있으면 추천 요청과 `/readyz`가 503입니다. 설정은 ureka-recommend `README.md`의 "명시적 제한"에 있습니다 |
 | ingest | `cp .env.example .env` 후 `python -m ingest check-config` | 서버가 아니라 1회 실행 작업. 명령은 `check-config`(설정 확인), `load-initial`(staging CSV 적재. `--with-embeddings`를 붙이면 임베딩까지 생성), `finalize-ott --run-id <번호>`(완료된 OTT 스냅샷을 현재 상태에 반영) |
 
 **검사** (세 저장소 같음. CI도 같은 명령을 `pip check`와 함께 돌립니다)
@@ -147,7 +147,7 @@ docker run --rm --env-file .env ureka-ingest:local check-config
 
 - 빌드 중 `ruff check`·`ruff format --check`·`pytest`를 돌리고, 하나라도 실패하면 빌드가 멈춥니다.
 - 런타임 이미지에는 실행 의존성과 앱 코드만 들어가고 비root(uid 10001)로 실행합니다. `.env`·키는 이미지에 넣지 않습니다.
-- recommend mock 응답 확인: `curl -N -H 'Content-Type: application/json' -d '{"question":"비 오는 날 볼 영화","scenario":"ok-3"}' http://localhost:8000/internal/recommend`
+- recommend mock 응답 확인: 엔드포인트는 `POST /internal/v1/recommendations`(INT-REC-001)이고, 요청은 recommend-rag-v1 형식이며 `X-Request-Id`와 내부 토큰이 필요합니다. 응답 종류는 문장에 `[mock:zero]` 같은 표시어를 넣어 고릅니다. 실행 명령과 표시어 목록은 ureka-recommend `README.md`의 "로컬 실행과 검사", "mock 모드 시험용 표시어"를 따릅니다.
 
 **의존성을 바꿀 때**
 
