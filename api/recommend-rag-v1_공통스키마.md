@@ -27,7 +27,7 @@
 | previousInterpretation | Interpretation 또는 null |
 | previousConditionNoticeCode | **선택**. 이전 해석을 가져온 메시지가 같은 대화에서 가장 최근에 완료된 assistant 응답이면서 `CONDITION_NOTICE`일 때만 chat이 보내는 안내 코드. enum `REFERENCE_TITLE_UNSUPPORTED`, `EXCLUDE_TITLE_UNSUPPORTED`, `EPISODE_TARGET_UNSUPPORTED`, `TV_RUNTIME_UNSUPPORTED`. 생략을 허용하고 명시 null은 허용하지 않는다. 규칙은 아래와 5.1절 |
 | previousChangeNotApplied | **선택**. 같은 대화에서 가장 최근에 완료된 assistant 응답이 `CONDITION_LIMIT_EXCEEDED` 또는 `CONDITION_TARGET_UNSPECIFIED`(5.1절)이고 그 앞의 적용된 해석을 `previousInterpretation`으로 복원했을 때만 chat이 보내는 JSON boolean `true`. `false`·명시 null·`true`가 아닌 값(`1`, `1.0`, 문자열 `"true"`)은 허용하지 않는다. `previousConditionNoticeCode`와 함께 보내지 않는다. 규칙은 아래와 5.1절 |
-| excludedContentIds | UUID[]; 이번 요청에서 제외가 **확정**된 작품(직전 성공 추천 등). 시청 이력이라는 사유만으로는 추가하지 않는다. 합집합 상한은 아래 절 |
+| excludedContentIds | UUID[]; 이번 요청에서 제외가 **확정**된 작품(CHAT은 같은 대화에서 이미 추천한 작품, GENRE는 직전 성공 추천 등). 시청 이력이라는 사유만으로는 추가하지 않는다. 합집합 상한은 아래 절 |
 | watchedContentIds | UUID[]; **선택**, 생략하면 빈 배열과 같다. chat이 소유한 본인 시청 클릭 작품 ID(조건부 제외 후보). 합집합 상한은 아래 절 |
 | targetCount | 정수 literal 3 |
 
@@ -52,7 +52,9 @@ PublicConditions의 허용 속성은 genreIds/situationIds/moodIds(UUID[]), minR
 이 절의 필드 이름(`watchedContentIds`, 해석 내부 `exclude_watched`)은 이 문서 리뷰에서 확정한다.
 
 **두 목록의 의미**
-- `excludedContentIds`는 이번 요청에서 제외가 확정된 작품이다. 대표적으로 직전 성공 추천 작품이며, 사용자가 "본 것도 포함해줘"라고 해도 계속 제외한다.
+- `excludedContentIds`는 이번 요청에서 제외가 확정된 작품이다. 대표적으로 이미 추천한 작품이며, 사용자가 "본 것도 포함해줘"라고 해도 계속 제외한다.
+- **이미 추천한 작품의 범위(2026-12-07 다시 정함, docs#145).** CHAT은 선택한 대화에서 성공한 추천이 보여 준 작품 전체다. 대화가 이어지는 동안 유지하고 시간이 지났다고 풀지 않는다. 새 대화는 빈 목록에서 시작한다. GENRE는 지금처럼 직전 성공 추천 한 번분이다. recommend는 받은 목록을 그대로 제외하며 동작이 바뀌지 않는다. 제외한 뒤 조건에 맞는 새 작품이 3편보다 적으면 예전 작품으로 채우지 않고 기존 1~2편·0편 응답과 안내 문구를 그대로 쓴다.
+  - **적용 시점.** chat이 구현해 배포한 뒤부터 적용한다. 그 전까지 chat은 CHAT에서도 직전 성공 추천 한 번분만 보낸다.
 - `watchedContentIds`는 시청 이력 때문에 **조건부로** 제외할 작품이다. recommend가 조건을 합친 최종 `effectiveConditions.excludeWatched`가 true일 때만 적용하고, false이거나 없으면 이 목록은 무시한다. 새 chat부터 시청 ID는 `finalOverrides.excludeWatched=true`일 때도 `excludedContentIds`가 아니라 `watchedContentIds`로 전달한다(docs#50의 합쳐 보내기 규칙을 대체하며, 전환 중 호환은 아래 "적용 순서와 호환"을 따른다).
 - 적용하는 경우 recommend는 두 목록을 중복 없이 합쳐 최초 검색과 부족분 보충(D54)에 같은 목록으로 쓴다. 이미 선택한 작품의 중복 제거까지 이 목록으로 대신하지 않는다.
 - 두 목록은 **제외 사유**로 나눈다. 시청한 작품이라도 직전 추천 같은 독립적인 확정 제외 사유가 있으면 `excludedContentIds`에 유지한다. 두 목록 사이의 ID 중복은 허용하며 합집합으로 계산한다(각 배열 내부의 중복은 금지). 예: 직전 추천 작품 A가 시청 클릭 기록에도 있고 사용자가 "본 것도 포함해줘"라고 해서 최종 값이 false여도 A는 계속 제외한다.
@@ -69,6 +71,7 @@ PublicConditions의 허용 속성은 genreIds/situationIds/moodIds(UUID[]), minR
 
 **상한과 오류**
 - 두 목록을 중복 제거한 합집합이1000개를 넘으면 일부를 조용히 누락하거나 여러 검색으로 우회하지 않고 400 COMMON_INVALID_INPUT으로 거절한다. 최근 일부만 보내지 않는다.
+- **CHAT의 이미 추천한 작품만 예외다(docs#145, chat 구현 뒤 적용).** 대화가 길어져 합집합이 1000개를 넘게 되면 chat은 이 대화에서 추천한 작품을 최근 추천부터 담을 수 있는 만큼만 담고 오래된 추천을 뺀다. 오래전에 본 작품이 다시 추천될 수 있지만 요청은 거절하지 않는다. 시청 목록은 줄이지 않는다. 시청 목록만으로 1000개를 넘는 요청은 위 규칙대로 400이다.
 - 검사는 chat이 전달하기 전에 계산하고, recommend도 요청 검증 때 같은 방식으로 검사한다. 따라서 전송 시점의 합집합이 상한을 넘으면 해석 결과가 false가 되었을 요청도 거절된다. 이 한계는 의도적으로 수용하며, 문제가 확인되면 별도 설계(예: 초과 표시)로 다룬다.
 
 **적용 순서와 호환**
@@ -189,7 +192,7 @@ execution은 단계별 운영 계측을 위한 확장 metadata이며 추천 판�
 
 - `CONDITION_LIMIT_EXCEEDED`가 나오면 이번 조건 변경을 적용하지 않고 마지막으로 적용된 상태를 유지한다. 네 미지원 코드보다 앞선다. 요청 본문 자체의 상한 위반(요청의 `previousInterpretation`이 32,768바이트 초과, 제외·시청 UUID 합집합 1,000개 초과 등)은 이 안내가 아니라 `400 COMMON_INVALID_INPUT`이다. 모델의 형식 오류와 상한과 무관한 해석 검증 오류는 기존 분기를 따른다.
 - `CONDITION_TARGET_UNSPECIFIED`는 이번 변경 전체를 보류한다. 대상이 분명하지 않은 해제와 새 조건이 함께 와도 새 조건을 적용하지 않고 병합 결과의 상한도 검사하지 않는다. 대상을 가리키는지의 판정은 위 후속 요청 규칙과 같다.
-- `previousChangeNotApplied`가 있는 요청은 이전 해석의 조건을 미지원 조건뿐 아니라 지원 조건과 직전 성공 추천의 제외 목록까지 모두 보존한다. 사용자가 명시적으로 지정한 조건만 대응 conditionSources·이전 semanticQuery의 같은 표현과 함께 제거하며, 모델이 지원 조건을 누락해도 이전 값을 유지한다. 해제와 새 조건이 함께 있고 대상이 분명하면 둘을 적용한 뒤 상한과 미지원 조건을 다시 판정한다. 조건 추가만 있으면 병합 뒤 다시 판정한다. 모든 미지원 조건이 사라지면 일반 규칙으로 검색한다.
+- `previousChangeNotApplied`가 있는 요청은 이전 해석의 조건을 미지원 조건뿐 아니라 지원 조건과 확정 제외 목록(`excludedContentIds`)까지 모두 보존한다. 사용자가 명시적으로 지정한 조건만 대응 conditionSources·이전 semanticQuery의 같은 표현과 함께 제거하며, 모델이 지원 조건을 누락해도 이전 값을 유지한다. 해제와 새 조건이 함께 있고 대상이 분명하면 둘을 적용한 뒤 상한과 미지원 조건을 다시 판정한다. 조건 추가만 있으면 병합 뒤 다시 판정한다. 모든 미지원 조건이 사라지면 일반 규칙으로 검색한다.
 - **`previousChangeNotApplied` 요청의 해제·변경 판정(2026-12-07 다시 정함, docs#144).** recommend#53에서 문장 해석을 프롬프트가 "바뀐 조건"만 표시하는 방식으로 정했으므로(recommend#85), recommend#56 구현 때 좁게 둔 동작을 위 원칙으로 되돌린다.
   - **대상이 분명한 해제는 조건의 종류와 관계없이 적용한다.** 미지원 조건 종류(제목 제외·기준 작품·특정 회차 등)와 장르 이름·저장된 인물 이름에 더해, **지원 조건을 이름으로 푸는 말**("연도·국가·등급 조건은 빼줘", "시간 제한은 빼줘")도 그 조건만 푼다. TV 시간 조건을 푸는 말도 `previousConditionNoticeCode` 요청과 같이 시간만 푼다.
   - **대상이 분명한 해제와 새 조건이 함께 오면 둘 다 적용한다**("시간 제한은 빼고 코미디로"). 그 뒤 상한과 미지원 조건을 다시 판정한다.
