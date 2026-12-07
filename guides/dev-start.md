@@ -120,7 +120,7 @@ python -m pip install --no-deps -e .
 
 | 저장소 | 실행 | 비고 |
 |---|---|---|
-| chat | `python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8082` | `DATABASE_URL`(PostgreSQL)과 `RECOMMEND_COMPLETION_RESERVE_SECONDS`가 필요합니다. 기본 인증 방식(`AUTH_CONTRACT_MODE=jwt`)에서는 `JWT_PUBLIC_KEY` 또는 `JWT_PUBLIC_KEY_FILE`도 필요합니다. 하나라도 없으면 `/readyz`가 503입니다. 전체 목록은 ureka-chat `README.md`의 "인증과 환경 변수"에 있습니다 |
+| chat | `python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8082` | `/readyz`는 PostgreSQL 연결(`DATABASE_URL`)과 `RECOMMEND_COMPLETION_RESERVE_SECONDS` 설정을 확인하며, 둘 중 하나라도 없으면 503입니다. 기본 인증 방식(`AUTH_CONTRACT_MODE=jwt`)에서는 인증 API가 토큰을 검증할 때 `JWT_PUBLIC_KEY` 또는 `JWT_PUBLIC_KEY_FILE`을 씁니다. 전체 실행 설정은 ureka-chat `README.md`의 "인증과 환경 변수"에 있습니다 |
 | recommend | `python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000` | `MOCK_MODE=true`(기본)면 키·DB 없이 정해진 JSON 응답을 돌려줍니다. 실제 모드(`MOCK_MODE=false`)는 `SEARCH_ENABLED`(기본 꺼짐)를 켜야 검색까지 이어지고, 꺼져 있으면 추천 요청과 `/readyz`가 503입니다. 설정은 ureka-recommend `README.md`의 "명시적 제한"에 있습니다 |
 | ingest | `cp .env.example .env` 후 `python -m ingest check-config` | 서버가 아니라 1회 실행 작업. 명령은 `check-config`(설정 확인), `load-initial`(staging CSV 적재. `--with-embeddings`를 붙이면 임베딩까지 생성), `finalize-ott --run-id <번호>`(완료된 OTT 스냅샷을 현재 상태에 반영) |
 
