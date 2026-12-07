@@ -43,7 +43,7 @@ GitHub CLI가 없으면 `git clone git@github.com:kdt-ureka/<저장소>.git`(SSH
 | `ureka-chat` | Python 3.12 · FastAPI | 8080 | 8082 | ECR `ureka/chat` |
 | `ureka-content` | Kotlin · Spring (JPA + QueryDSL) · Java 21 | 8080 | 8083 | ECR `ureka/content` |
 | `ureka-ops` | Kotlin · Spring · Java 21 | 8080 | 8084 | ECR `ureka/ops` |
-| `ureka-recommend` | Python 3.12 · FastAPI (`MOCK_MODE`) | 8000 | 8000 | ECR `ureka/recommend` |
+| `ureka-recommend` | Python 3.12 · FastAPI (기본 mock, 실제 모드 있음) | 8000 | 8000 | ECR `ureka/recommend` |
 | `ureka-ingest` | Python 3.12 (1회 실행 worker, 포트 없음) | — | — | ECR `ureka/ingest` |
 | `ureka-frontend` | React 18 · TypeScript · Vite · Node 24 · pnpm 10.28.0 | 8080 (nginx) | 개발 5173 / Docker 3000 | ECR `ureka/frontend` |
 | `ureka-common` | Kotlin 공통 라이브러리 (GitHub Packages 발행 예정) | — | — | 없음 |
@@ -121,7 +121,7 @@ python -m pip install --no-deps -e .
 | 저장소 | 실행 | 비고 |
 |---|---|---|
 | chat | `python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8082` | `/readyz`는 PostgreSQL 연결(`DATABASE_URL`)과 `RECOMMEND_COMPLETION_RESERVE_SECONDS` 설정을 확인하며, 둘 중 하나라도 없으면 503입니다. 기본 인증 방식(`AUTH_CONTRACT_MODE=jwt`)에서는 인증 API가 토큰을 검증할 때 `JWT_PUBLIC_KEY` 또는 `JWT_PUBLIC_KEY_FILE`을 씁니다. 전체 실행 설정은 ureka-chat `README.md`의 "인증과 환경 변수"에 있습니다 |
-| recommend | `python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000` | `MOCK_MODE=true`(기본)면 키·DB 없이 정해진 JSON 응답을 돌려줍니다. 실제 모드(`MOCK_MODE=false`)는 `SEARCH_ENABLED`(기본 꺼짐)를 켜야 검색까지 이어지고, 꺼져 있으면 추천 요청과 `/readyz`가 503입니다. 설정은 ureka-recommend `README.md`의 "명시적 제한"에 있습니다 |
+| recommend | `python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000` | `MOCK_MODE=true`(기본)면 Gemini 키·DB 없이 정해진 JSON 응답을 돌려줍니다. 다만 `INTERNAL_SERVICE_TOKEN`을 설정하지 않으면 추천 요청이 모두 401입니다. 실제 모드(`MOCK_MODE=false`)는 `SEARCH_ENABLED`(기본 꺼짐)를 켜야 검색까지 이어지고, 꺼져 있으면 추천 요청과 `/readyz`가 503입니다. 설정은 ureka-recommend `README.md`의 "명시적 제한"에 있습니다 |
 | ingest | `cp .env.example .env` 후 `python -m ingest check-config` | 서버가 아니라 1회 실행 작업. 명령은 `check-config`(설정 확인), `load-initial`(staging CSV 적재. `--with-embeddings`를 붙이면 임베딩까지 생성), `finalize-ott --run-id <번호>`(완료된 OTT 스냅샷을 현재 상태에 반영) |
 
 **검사** (세 저장소 같음. CI도 같은 명령을 `pip check`와 함께 돌립니다)
