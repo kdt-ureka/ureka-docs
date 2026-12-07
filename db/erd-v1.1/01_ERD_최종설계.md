@@ -812,7 +812,7 @@ DB: `chat_db` · v0.0.18 전체 속성 계승 + 명시된 통합명 변경
 | persona_id | UUID | N | 명시 입력 | 추천 페르소나 |
 | conversation_id | UUID | Y | NULL | 채팅 추천의 대화; 비메시지 추천은 NULL 가능 |
 | chat_request_id | UUID | Y | NULL | 채팅으로 발생한 경우의 요청 |
-| input_snapshot | JSONB | N | 명시 입력 | 실제 적용 취향·OTT·최종 조건·문맥·다음1회 제외 ID |
+| input_snapshot | JSONB | N | 명시 입력 | 실제 적용 취향·OTT·최종 조건·문맥·추천 제외 ID(채팅은 같은 대화에서 추천한 작품, 장르 추천은 직전 추천) |
 | execution_versions | JSONB | N | '{}'::jsonb | 확인 가능한 모델·프롬프트 등 버전 |
 | status | TEXT | N | PROCESSING | PROCESSING / COMPLETED / FAILED |
 | result_count | SMALLINT | N | 0 | 최종 추천 작품 수; 처리 중0 |

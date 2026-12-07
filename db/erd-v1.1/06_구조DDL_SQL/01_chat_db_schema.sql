@@ -274,7 +274,7 @@ COMMENT ON COLUMN chat.recommendation_runs.actor_id IS '결과 소유자 / 일�
 COMMENT ON COLUMN chat.recommendation_runs.persona_id IS '추천 페르소나 / 일반 ERD v0.0.18 계승';
 COMMENT ON COLUMN chat.recommendation_runs.conversation_id IS '채팅 추천의 대화; 비메시지 추천은 NULL 가능 / 일반 ERD v0.0.18 계승';
 COMMENT ON COLUMN chat.recommendation_runs.chat_request_id IS '채팅으로 발생한 경우의 요청 / 일반 ERD v0.0.18 계승';
-COMMENT ON COLUMN chat.recommendation_runs.input_snapshot IS '실제 적용 취향·OTT·최종 조건·문맥·다음1회 제외 ID / 일반 ERD v0.0.18 계승';
+COMMENT ON COLUMN chat.recommendation_runs.input_snapshot IS '실제 적용 취향·OTT·최종 조건·문맥·추천 제외 ID(채팅은 같은 대화에서 추천한 작품, 장르 추천은 직전 추천) / 일반 ERD v0.0.18 계승';
 COMMENT ON COLUMN chat.recommendation_runs.execution_versions IS '확인 가능한 모델·프롬프트 등 버전 / 일반 ERD v0.0.18 계승';
 COMMENT ON COLUMN chat.recommendation_runs.status IS 'PROCESSING / COMPLETED / FAILED / 일반 ERD v0.0.18 계승';
 COMMENT ON COLUMN chat.recommendation_runs.result_count IS '최종 추천 작품 수; 처리 중0 / 일반 ERD v0.0.18 계승';
