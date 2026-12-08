@@ -137,6 +137,7 @@
     "capabilities": {
       "filters": [
         "countries",
+        "countries_none",
         "episodes_max",
         "episodes_min",
         "exclude_titles",
