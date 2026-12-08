@@ -1071,7 +1071,7 @@ CREATE INDEX catalog_preference_options_idx_1 ON catalog.preference_options (par
 **처리·삭제/시행 규칙**
 
 - kind/parent 관계·비순환·실제 코드 검증은 카탈로그 서비스. 비활성화로 기존 ID를 지우지 않음.
-- 시대 Could는 선택 기능으로 유지한다. 추천 서비스가 ERA 선택지를 release_date_ranges로 바꿔 검색에 적용하고 상관없어요는 조건 없음이다. 선호 국가는 COUNTRY 선택지로 둔다: code는 ISO 3166-1 대문자 2자이고 catalog.countries에 있는 코드만 쓴다(FK 없음, 카탈로그 서비스가 검증). label은 한국어 이름, sort_order는 화면 순서다(REC_SETUP-003, API-CONTENT-001 countries, 2026-12-08 #157). 지역·제외장르·제외 국가 취향은 저장하지 않는다.
+- 시대(REC_SETUP-005)는 2026-12-08부터 Won't다. 새 화면은 시대를 묻지 않는다. 다만 구버전 화면과 검색 함수 v2 복귀를 위해 전환 기간 동안 ERA 선택지와 저장된 값을 유지한다(#157). v2에서는 추천 서비스가 ERA 선택지를 release_date_ranges로 바꿔 검색에 적용하고, 상관없어요는 조건 없음이다. 선호 국가는 COUNTRY 선택지로 둔다: code는 ISO 3166-1 대문자 2자이고 catalog.countries에 있는 코드만 쓴다(FK 없음, 카탈로그 서비스가 검증). label은 한국어 이름, sort_order는 화면 순서다(REC_SETUP-003, API-CONTENT-001 countries, 2026-12-08 #157). 지역·제외장르·제외 국가 취향은 저장하지 않는다.
 - GENRE는 preference_option_genres에서 N:M 연결. 상위 분류별 분리된 조건그룹을 유지하고 OR/AND는 수용 기록에 따름. 새 tmdb_genre_id/rag_mapping 컬럼을 병행 추가하지 않음.
 - 복합 검색 규칙은 매핑 seed·버전 관리의 일부이며, 새 함수 입력에 분류별 그룹을 보존. 그룹 단독 선택·미지원 분류를 허용한다고 추측하지 않고 유효 GENRE 선택 조건으로 검증.
 
