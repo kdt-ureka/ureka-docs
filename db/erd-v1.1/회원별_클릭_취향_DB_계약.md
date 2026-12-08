@@ -12,7 +12,7 @@
 | `event_id` | TEXT NOT NULL, 1~128자 | 상세 보기는 content가 만든 UUID 문자열, 보러 가기는 chat의 `Idempotency-Key`, 관심 없음은 chat이 보낸 값 |
 | `content_id` | UUID NOT NULL | `catalog.contents` 참조, 작품 영구 삭제 시 ON DELETE CASCADE |
 | `action` | TEXT NOT NULL | CHECK `DETAIL_VIEW`, `WATCH_CLICK`, `NOT_INTERESTED` |
-| `screen` | TEXT NOT NULL | CHECK `HOME`, `SEARCH`, `CONTENT_DETAIL`, `RECOMMENDATION` |
+| `screen` | TEXT NOT NULL | CHECK `HOME`, `SEARCH`, `CONTENT_DETAIL`, `RECOMMENDATION`, `DIRECT` |
 | `occurred_at` | TIMESTAMPTZ NOT NULL | 행동 시각 |
 | `created_at` | TIMESTAMPTZ NOT NULL DEFAULT now() | 저장 시각 |
 
@@ -24,7 +24,7 @@
 ### 요약 만들기 (INT-CONTENT-005)
 
 1. 보관 기간(3개월) 안의 줄만 쓴다.
-2. 관심 없음이 있는 작품은 다른 행동이 있어도 `ignoredContentIds`에만 넣는다.
+2. 관심 없음이 있는 작품 가운데 보러 가기가 있던 작품은 `clicks`와 `ignoredContentIds` 어디에도 넣지 않는다. 보러 가기가 없던 작품은 `ignoredContentIds`에만 넣는다.
 3. 남은 작품마다 가장 강한 행동의 무게를 고르고, 무게가 0보다 큰 작품만 남긴다.
 4. 작품의 가장 최근 `occurred_at`이 새로운 순서로 30개를 `clicks`에 넣는다.
 
