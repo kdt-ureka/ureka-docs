@@ -221,7 +221,7 @@ docker compose down -v                        # 초기화 (DB 삭제)
 - compose는 auth·chat·content·ops·recommend·frontend를 함께 띄웁니다. `flow`는 채팅 대화 단계와 탈퇴 전파 단계를 아직 건너뜁니다(건너뛴 이유를 실행 끝에 보여 줌). 처음 띄우는 방법은 이 폴더의 "로컬 도커 실행" 문서에 단계별로 있습니다.
 - 아직 main에 없는 브랜치를 확인하려면 그 브랜치를 다른 폴더에 clone하고 `AUTH_DIR`·`CHAT_DIR` 등 `*_DIR` 변수로 가리킵니다.
 - 호스트 포트가 겹치면 `docker/.env`에 `AUTH_PORT=18081`처럼 `*_PORT`로 바꿉니다.
-- **적재 작업(ureka-ingest)**: 항상 켜 두는 서비스가 아니라 `docker compose --profile ingest run --rm ingest`로 한 번 실행합니다(지금은 `check-config`만). 원본 데이터는 저장소 밖 폴더(기본 `kdt-ureka/ureka-ingest-data`, `.env`의 `INGEST_DATA_DIR`)를 읽기 전용으로 붙이고, 앱 계정과 다른 적재 전용 계정을 씁니다.
+- **적재 작업(ureka-ingest)**: 항상 켜 두는 서비스가 아니라 `docker compose --profile ingest run --rm ingest`로 한 번 실행합니다. 기본 명령은 `check-config`(설정 확인)이고, 적재는 `docker compose --profile ingest run --rm ingest load-initial`처럼 명령을 뒤에 붙여 실행합니다. 명령 설명은 [2.2절 표](#22-python-312--chat--recommend--ingest)에 있습니다. 원본 데이터는 저장소 밖 폴더(기본 `kdt-ureka/ureka-ingest-data`, `.env`의 `INGEST_DATA_DIR`)를 읽기 전용으로 붙이고, 앱 계정과 다른 적재 전용 계정을 씁니다.
 - 실제 데이터로 ingest를 시험하기 전에 `INGEST_DATA_DIR`로 지정한 데이터 폴더 안에 빈 `output` 폴더를 만듭니다. 이 폴더가 없으면 읽기 전용 `/data` 아래에 `/data/output` 볼륨을 마운트하지 못해 컨테이너가 시작되지 않을 수 있습니다.
 
 ### 2.5 ureka-common — Kotlin 공통 라이브러리
@@ -287,7 +287,7 @@ git switch -c feat/<이슈번호>-<설명>
 - 게시 설정은 저장소 Actions **Variables**(`AWS_REGION`, `ECR_REPOSITORY_URL`, `AWS_ECR_PUBLISH_ROLE_ARN`)에 있습니다. 비밀값이 아니지만 계정 정보가 들어 있으니 문서·PR·이슈에 값을 옮겨 적지 않습니다. 값이 없으면 게시 job은 건너뛰지 않고 실패합니다.
 - 이미지 태그는 **`sha-<전체 커밋 SHA>`** 입니다. ECR 저장소는 태그 변경 불가라 같은 태그를 덮어쓸 수 없습니다. `latest`는 쓰지 않습니다.
 - **배포 기준은 태그가 아니라 digest**입니다. 게시 job은 ECR에 실제 저장된 digest를 조회해 실행 화면의 Step Summary와 `image-ref` artifact(`image-ref.json`: 저장소·태그·digest·커밋·실행 주소, 90일 보관)에 남깁니다. GitOps에서 digest를 바꿀 때는 그 digest가 해당 커밋의 CI 실행에서 나온 것인지 확인합니다.
-- 이미지 스캔(Trivy) 게이트는 아직 없습니다(C6 후속). ECR 기본 스캔 결과는 참고용이며 게시를 막지 않습니다.
+- **이미지 스캔(Trivy, C6)**: `image` job이 빌드한 이미지를 Trivy로 스캔하고, 고친 버전이 있는 CRITICAL 취약점이 있으면 실패합니다. `publish` job은 이 판정을 통과한 이미지만 ECR에 게시합니다. 그 밖의 등급과 고친 버전이 없는 취약점은 보고만 합니다. 예외는 저장소의 `.github/trivyignore.yaml`에 항목마다 사유와 만료일(30일 이내)을 적어 둡니다. ECR 기본 스캔 결과는 참고용이며 게시를 막지 않습니다.
 
 ### 배포
 
