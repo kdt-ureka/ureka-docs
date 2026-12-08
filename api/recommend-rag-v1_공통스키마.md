@@ -21,7 +21,7 @@
 | deadlineAt | 위 마감 문자열 |
 | requestKind | enum CHAT, GENRE |
 | query | CHAT: nonempty string; GENRE: null |
-| preferences | {genreIds: UUID[], ottProviderIds: UUID[], eraIds: UUID[], countryCodes?: string[]}; 앞의 세 속성 필수. `countryCodes`(2026-12-08, #157, 구현 전 계약)는 선호 국가이며 **선택**이다: ISO 3166-1 대문자 2자, 0~100개, 중복 없음. 생략하면 `[]`와 같고 명시 null은 허용하지 않는다. recommend는 변환하지 않고 검색 함수 v3의 `preference.country_codes`로 넘긴다. `eraIds`는 검색 함수 v3이 쓰지 않지만, v2로 되돌아갈 때를 위해 chat은 저장된 값이나 `[]`를 계속 보낸다. 제외 국가는 `preferences`에 없다(질문으로만 받음). **배포 순서**: ① recommend가 이 필드를 받도록 배포하고 환경마다 확인 → ② chat이 보내기 시작. recommend는 모르는 필드를 거절하므로 이 순서를 바꾸지 않는다 |
+| preferences | {genreIds: UUID[], ottProviderIds: UUID[], eraIds: UUID[], countryCodes?: string[]}; 앞의 세 속성 필수. `countryCodes`(2026-12-08, #157, 구현 전 계약)는 선호 국가이며 **선택**이다: ISO 3166-1 대문자 2자, 0~100개, 중복 없음. 생략하면 `[]`와 같고 명시 null은 허용하지 않는다. recommend는 변환하지 않고 검색 함수 v3의 `preference.country_codes`로 넘긴다. `eraIds`는 검색 함수 v3이 쓰지 않지만, v2로 되돌아갈 때를 위해 chat은 저장된 값이나 `[]`를 계속 보낸다. 제외 국가는 `preferences`에 없다(질문으로만 받음). **배포 순서**: ① recommend가 이 필드를 받도록 배포하고, content의 API-CONTENT-001이 `countries`를 돌려주는지 환경마다 확인 → ② chat이 보내기 시작 (상세는 API 명세의 "선호 국가" 절). recommend는 모르는 필드를 거절하므로 이 순서를 바꾸지 않는다 |
 | conditions | PublicConditions |
 | finalOverrides | PublicConditions |
 | previousInterpretation | Interpretation 또는 null |

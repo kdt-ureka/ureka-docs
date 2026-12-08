@@ -157,7 +157,7 @@ API-CHAT-002·005·006의 `preferences`에 선호 국가 `countryCodes`를 더�
 
 | 항목 | 규칙 |
 |---|---|
-| 값 | ISO 3166-1 대문자 2자. API-CONTENT-001 `countries`에 있는 코드만 받는다. 선택지에 없는 코드는 400 `COMMON_INVALID_INPUT` |
+| 값 | ISO 3166-1 대문자 2자. API-CONTENT-001 `countries`에 있는 코드만 받는다. 선택지에 없는 코드는 400 `COMMON_INVALID_INPUT`. chat은 비어 있지 않은 `countryCodes`를 받았을 때만 카탈로그의 국가 목록으로 검증한다. 국가를 고르지 않은 요청은 `countries`가 없는 구버전 content에서도 그대로 동작하게 하기 위해서다 (박준우 님, PR #159) |
 | 개수와 중복 | 0~100개. 중복은 400. 선택지가 8개이므로 실제로 저장되는 것은 최대 8개다. 100은 선택지가 늘어날 때를 위한 형식 상한이다 (recommend도 0~100개로 형식만 본다) |
 | 생성 (API-CHAT-005) | 선택 필드. 생략하면 `[]`로 저장한다 |
 | 수정 (API-CHAT-006) | `preferences` 안에서 `countryCodes`를 생략하면 저장된 값을 유지하고, `[]`면 비운다. `preferences` 없이 이름만 바꾸는 요청은 지금처럼 취향을 바꾸지 않는다 |
@@ -166,7 +166,7 @@ API-CHAT-002·005·006의 `preferences`에 선호 국가 `countryCodes`를 더�
 | 제외 국가 | **저장하지 않는다.** 사용자는 채팅에서 "일본 영화 빼고"처럼 말하고, 그 요청에만 적용한다. 해석은 recommend가 맡는다 (recommend #90) |
 
 - `eraIds`: 새 화면은 보내지 않는다. chat은 전환 기간 동안 구버전 화면이 보내는 값을 계속 받는다. 저장된 값은 지우지 않고, recommend에도 계속 넘긴다(검색 함수 v2로 되돌아갈 때 쓴다).
-- 배포 순서: ① recommend가 `preferences.countryCodes`를 받도록 배포하고 환경마다 확인 → ② chat이 저장·조회·전송을 켠다 → ③ frontend가 `countryCodes`를 보내고 `eraIds`를 보내지 않는다. recommend는 모르는 필드를 거절하므로, chat이 먼저 보내면 추천이 모두 실패한다.
+- 배포 순서 (환경마다): ① recommend가 `preferences.countryCodes`를 받도록 배포하고, content가 API-CONTENT-001에서 `countries` 8개국을 돌려주도록 배포한다. 그 환경에서 둘 다 확인한다 → ② chat이 저장·조회·전송을 켠다 → ③ frontend가 `countryCodes`를 보내고 `eraIds`를 보내지 않는다. recommend는 모르는 필드를 거절하므로 chat이 먼저 보내면 추천이 모두 실패하고, content가 `countries`를 돌려주지 않으면 chat이 국가를 검증할 수 없다 (박준우 님, PR #159).
 
 ## content
 
