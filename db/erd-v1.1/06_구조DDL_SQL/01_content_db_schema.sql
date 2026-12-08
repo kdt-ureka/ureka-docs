@@ -10,7 +10,7 @@ CREATE SCHEMA IF NOT EXISTS catalog;
 CREATE SCHEMA IF NOT EXISTS rag;
 CREATE SCHEMA IF NOT EXISTS ingest;
 
--- 유형·장르·시대·상황·기분·분류 선택지
+-- 유형·장르·시대·국가·상황·기분·분류 선택지
 CREATE TABLE catalog.preference_options (
     option_id UUID NOT NULL,
     kind TEXT NOT NULL,
@@ -21,11 +21,11 @@ CREATE TABLE catalog.preference_options (
     is_active BOOLEAN DEFAULT true NOT NULL,
     PRIMARY KEY (option_id),
     UNIQUE (kind, code),
-    CHECK (kind IN ('CONTENT_TYPE','GENRE','ERA','SITUATION','MOOD','CATEGORY','SUBCATEGORY')),
+    CHECK (kind IN ('CONTENT_TYPE','GENRE','ERA','COUNTRY','SITUATION','MOOD','CATEGORY','SUBCATEGORY')),
     CHECK (parent_option_id IS NULL OR parent_option_id <> option_id)
 );
 COMMENT ON COLUMN catalog.preference_options.option_id IS 'API 선택지 ID / 일반 ERD v0.0.18 계승';
-COMMENT ON COLUMN catalog.preference_options.kind IS 'CONTENT_TYPE / GENRE / ERA / SITUATION / MOOD / CATEGORY / SUBCATEGORY / 일반 ERD v0.0.18 계승';
+COMMENT ON COLUMN catalog.preference_options.kind IS 'CONTENT_TYPE / GENRE / ERA / COUNTRY / SITUATION / MOOD / CATEGORY / SUBCATEGORY / 일반 ERD v0.0.18 계승';
 COMMENT ON COLUMN catalog.preference_options.code IS 'kind 안의 고유 코드 / 일반 ERD v0.0.18 계승';
 COMMENT ON COLUMN catalog.preference_options.label IS '표시 이름 / 일반 ERD v0.0.18 계승';
 COMMENT ON COLUMN catalog.preference_options.parent_option_id IS '장르의 콘텐츠 유형, 하위 분류의 상위 분류 / 일반 ERD v0.0.18 계승';
