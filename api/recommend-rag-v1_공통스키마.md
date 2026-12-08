@@ -110,10 +110,20 @@ Filters는 다음 속성만 허용한다. 생략된 속성은 조건 없음이�
 | ratingMax | enum ALL, 12, 15, 19 (문자열) |
 | countries | 대문자 ISO3166-1 alpha-2 코드 문자열 배열; backend 지원 목록 대조 |
 | languages | 소문자 ISO639-1 코드 문자열 배열; backend 지원 목록 대조 |
+| countriesNone | (2026-12-08, #160, 구현 전 계약) 질문에서 뺀 나라. `countries`와 같은 형식. 검색 함수 v3의 `filters.countries_none`으로 넘긴다 |
+| languagesNone | (2026-12-08, #160, 구현 전 계약) 질문에서 뺀 원어. `languages`와 같은 형식. 검색 함수 v3의 `filters.languages_none`으로 넘긴다 |
 | releaseYearMin, releaseYearMax | 정수1~9999; min<=max |
 | seasonsMin, seasonsMax, episodesMin, episodesMax | 0 이상 정수; 같은 단위 min<=max |
 | people, referenceTitles, excludeTitles | nonempty string 배열; 실제 인물·제목 매칭은 지원 backend에서만 수행. 기준 작품과 제외 제목은 검색 함수가 작품으로 정한다(검색 함수 v2 정의서 3.5절, 2026-12-01). 정한 작품의 UUID는 Interpretation에 넣지 않는다 |
 | scopeNote | enum episode (시즌/회차 자체 추천 미지원); 해당없음은 생략 |
+
+제외 칸 `countriesNone`·`languagesNone` (2026-12-08, #160, 구현 전 계약):
+
+- 사용자가 "일본 건 빼고", "일본어로 된 건 빼 줘"처럼 나라·원어를 빼 달라고 할 때 쓴다. 선호 국가와 달리 저장하지 않으며(#157), 해석에 담겨 다른 필터처럼 `previousInterpretation`으로 다음 질문에 이어진다. "일본 건 이제 괜찮아"처럼 풀면 지운다.
+- 같은 코드가 포함 칸과 제외 칸에 함께 있으면 안 된다(`countries`와 `countriesNone`, `languages`와 `languagesNone`). 이번 질문이 말한 쪽을 남기고 다른 쪽에서 뺀다. 예: 이전 해석이 `countries: ["JP"]`인데 "일본 건 빼고"라고 하면 `countries`에서 JP를 빼고 `countriesNone: ["JP"]`.
+- 원어 값은 작품 표의 원어 코드를 그대로 쓴다. 대부분 ISO 639-1이지만 광둥어는 `cn`이다(검색 가능 작품 434편, 2026-12-08 서버 DB 덤프). 그래서 "중국어 빼 줘"를 `zh`만으로 옮기면 광둥어 작품이 남는다. 어떤 코드를 넣을지는 recommend의 해석이 정한다.
+- 검색 함수가 이 필터를 지원하지 않는 환경(v2, 또는 `capabilities.filters`에 이름이 없는 v3)에서는 recommend가 검색에 넘기지 않는다. 이때의 안내는 recommend가 지금의 "지원하지 않는 조건" 안내 방식으로 정한다(검색 함수 v3 정의서 3.3절, ureka-recommend#90).
+- **배포 순서**: ① chat이 해석의 두 칸을 받고 저장·복원하도록 배포 → ② recommend가 해석에 두 칸을 담기 시작 → ③ 그 환경의 검색 함수가 필터를 지원하면 recommend가 검색에 넘긴다. chat은 해석의 모르는 칸을 거절하므로, recommend가 먼저 담으면 채팅 추천이 실패한다. 이 순서를 바꾸지 않는다.
 
 SourceMap은 위 Filters 및 PublicConditions의 각 필드에 대해 출처를 기록하는 object다. 키는 `filters.<허용 속성>` 또는 `effectiveConditions.<허용 속성>`만 가능하며 실제 결과에 존재하는 속성만 기록한다. 값은 enum FINAL_OVERRIDE, CURRENT_TEXT, SCREEN_SELECTION, PREVIOUS_INTERPRETATION, POLICY다. 조건 충돌 우선순위는 FINAL_OVERRIDE > CURRENT_TEXT > SCREEN_SELECTION > PREVIOUS_INTERPRETATION. POLICY는 우선순위 경쟁 값이 아니라 항상 성인물 제외·TV runtime 예외 같은 코드 정책에만 사용한다. 해제한 조건의 출처는 실행 metadata에 별도 보존한다.
 
