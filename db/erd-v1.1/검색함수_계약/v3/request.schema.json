@@ -270,6 +270,17 @@
               "minItems": 1,
               "maxItems": 100,
               "uniqueItems": true
+            },
+            "languages_none": {
+              "description": "제외 원어. 작품의 원어가 이 목록에 있으면 뺀다. 원어가 없는 작품은 통과. v3 정의서 3.4절",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z]{2}$"
+              },
+              "minItems": 1,
+              "maxItems": 100,
+              "uniqueItems": true
             }
           },
           "additionalProperties": false

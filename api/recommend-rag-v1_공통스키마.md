@@ -109,11 +109,22 @@ Filters는 다음 속성만 허용한다. 생략된 속성은 조건 없음이�
 | kidsSafe | boolean |
 | ratingMax | enum ALL, 12, 15, 19 (문자열) |
 | countries | 대문자 ISO3166-1 alpha-2 코드 문자열 배열; backend 지원 목록 대조 |
-| languages | 소문자 ISO639-1 코드 문자열 배열; backend 지원 목록 대조 |
+| languages | 소문자 2자 원어 코드 문자열 배열(작품 표의 원어 코드 그대로. 대부분 ISO639-1이며 광둥어는 `cn`); backend 지원 목록 대조 |
+| countriesNone | (2026-12-08, #160, 구현 전 계약) 질문에서 뺀 나라. `countries`와 같은 형식. 검색 함수 v3의 `filters.countries_none`으로 넘긴다 |
+| languagesNone | (2026-12-08, #160, 구현 전 계약) 질문에서 뺀 원어. `languages`와 같은 형식. 검색 함수 v3의 `filters.languages_none`으로 넘긴다 |
 | releaseYearMin, releaseYearMax | 정수1~9999; min<=max |
 | seasonsMin, seasonsMax, episodesMin, episodesMax | 0 이상 정수; 같은 단위 min<=max |
 | people, referenceTitles, excludeTitles | nonempty string 배열; 실제 인물·제목 매칭은 지원 backend에서만 수행. 기준 작품과 제외 제목은 검색 함수가 작품으로 정한다(검색 함수 v2 정의서 3.5절, 2026-12-01). 정한 작품의 UUID는 Interpretation에 넣지 않는다 |
 | scopeNote | enum episode (시즌/회차 자체 추천 미지원); 해당없음은 생략 |
+
+제외 칸 `countriesNone`·`languagesNone` (2026-12-08, #160, 구현 전 계약):
+
+- 사용자가 "일본 건 빼고", "일본어로 된 건 빼 줘"처럼 나라·원어를 빼 달라고 할 때 쓴다. 선호 국가와 달리 사용자 취향으로 따로 저장하지 않는다(#157). 다른 필터처럼 대화의 해석에 담겨 chat이 저장·복원하고, 다음 질문에 `previousInterpretation`으로 이어진다. "일본 건 이제 괜찮아"처럼 풀면 지운다.
+- 같은 코드가 포함 칸과 제외 칸에 함께 있으면 안 된다(`countries`와 `countriesNone`, `languages`와 `languagesNone`). 이번 질문이 말한 쪽을 남기고 다른 쪽에서 뺀다. 예: 이전 해석이 `countries: ["JP"]`인데 "일본 건 빼고"라고 하면 `countries`에서 JP를 빼고 `countriesNone: ["JP"]`. 한 질문 안에서 같은 코드가 양쪽에 나오면(예: "일본과 한국 영화 중 일본 건 빼고") 제외 쪽을 따른다: `countries: ["KR"]`, `countriesNone: ["JP"]`. 빼 달라는 말은 포함 목록을 좁히는 정정으로 본다. 이 규칙은 이전 조건 합치기(5.1절 포함)가 모두 끝난 **최종 해석**에 적용하며 recommend가 지킨다. 겹침 해소와 아래의 빈 속성 정리는 5.1절 처리 순서 ②에서 하며, ③ 상한 검사와 검색 호출보다 먼저다.
+- 빼고 나서 목록이 비면 그 속성을 생략하고, `conditionSources`의 그 키도 지운다(위의 "명시 null 대신 생략"과 같다). 빈 배열로 남기지 않는다.
+- 원어 값은 작품 표의 원어 코드를 그대로 쓴다(`languages`와 같음). 광둥어는 `cn`이다(검색 가능 작품 434편, 나종원 님 실측, 11/27 복원본). 그래서 "중국어 빼 줘"를 `zh`만으로 옮기면 광둥어 작품이 남는다. 어떤 코드를 넣을지는 recommend의 해석이 정한다.
+- 검색 함수가 이 필터를 지원하지 않는 환경(v2, 또는 `capabilities.filters`에 이름이 없는 v3)에서는 recommend가 제외를 검색에 넘기지 않고 검색하며, 안내하지 않는다. 해석의 제외 칸은 그대로 두어 다음 질문에 이어진다. 이 경우 그 요청의 결과에는 제외가 반영되지 않는다(알려진 한계). 정상 배포 순서(아래 ③)에서는 필터가 지원된 뒤에 넘기므로 전환 중이나 되돌렸을 때만 생긴다. 안내가 필요해지면 docs PR을 먼저 올린다.
+- **배포 순서**: ① chat이 해석의 두 칸을 받고 저장·복원하도록 배포 → ② recommend가 두 칸을 받고(`previousInterpretation`) 담는 버전을 함께 배포 → ③ 그 환경의 검색 함수가 필터를 지원하면 recommend가 검색에 넘긴다. chat과 recommend는 해석의 모르는 칸을 거절하므로, 받는 쪽이 먼저 배포되지 않으면 채팅 추천이 실패한다. 이 순서를 바꾸지 않는다. **되돌릴 때**: 두 칸이 대화에 저장되기 시작한 뒤에는 chat·recommend를 두 칸을 받는 버전 아래로 내리지 않는다. 내리면 그 대화의 다음 요청이 거절된다.
 
 SourceMap은 위 Filters 및 PublicConditions의 각 필드에 대해 출처를 기록하는 object다. 키는 `filters.<허용 속성>` 또는 `effectiveConditions.<허용 속성>`만 가능하며 실제 결과에 존재하는 속성만 기록한다. 값은 enum FINAL_OVERRIDE, CURRENT_TEXT, SCREEN_SELECTION, PREVIOUS_INTERPRETATION, POLICY다. 조건 충돌 우선순위는 FINAL_OVERRIDE > CURRENT_TEXT > SCREEN_SELECTION > PREVIOUS_INTERPRETATION. POLICY는 우선순위 경쟁 값이 아니라 항상 성인물 제외·TV runtime 예외 같은 코드 정책에만 사용한다. 해제한 조건의 출처는 실행 metadata에 별도 보존한다.
 
@@ -162,7 +173,7 @@ execution은 단계별 운영 계측을 위한 확장 metadata이며 추천 판�
 
 **적용 범위:** CHAT 요청에서 해석 intent가 recommend 또는 refine일 때 검색 직전에만 적용한다. CLARIFY·OUT_OF_SCOPE·title_search는 기존 분기를 먼저 따르며(title_search는 referenceTitles가 있어도 TITLE_SEARCH_UNAVAILABLE), 정상 비검색 응답으로 끝나므로 이 절의 새 상한·미지원 안내 판정을 하지 않는다. 다만 기존 해석 검증(예: 고유 제목 101개나 해석 크기 초과 시 502)은 그대로 먼저 적용되고, 아래 `previousChangeNotApplied`의 대상 불명 예외도 유지한다. 유효한 `previousConditionNoticeCode`가 있는 후속 요청에서, 직전 CONDITION_NOTICE를 이어가는 조건 변경 없는 응답(예: "응", "다른 3편 추천해 줘")은 이전 조건을 유지한 refine으로 본다. 코드가 없으면 이 특수 처리를 하지 않고 기존 해석 분기를 따른다. `previousChangeNotApplied`가 있는 요청은 아래 "상한 초과와 대상 불명 안내"를 따르며, 이 요청에서는 짧은 동의나 대상이 분명하지 않은 해제에 한해 해석 intent가 `clarify`여도 `CONDITION_TARGET_UNSPECIFIED`가 먼저다. 해제 표현이 없는 일반 조건 추가는 대상 불명 응답만 내지 않고 아래의 보존·병합 규칙을 따른다. 명시적 재시작·제목 찾기·서비스 밖 요청은 기존 분기를 따른다.
 
-**처리 순서:** ① 조건 병합 → ② 기존 정책 적용(series/variety의 시간 조건 제거, SourceMap 정리, ignoredConditions 기록)과 중복 제거 → ③ 상한 검사(아래 "상한 초과와 대상 불명 안내") → ④ 미지원 조건 판정 → ⑤ 해당하면 CONDITION_NOTICE로 종료, 아니면 검색한다. 조건을 임의로 빼고 검색하지 않는다. 병합·정리 단계에서 목록을 100개로 자르거나 새 값을 덜어내지 않으며, 값을 잃지 않은 최종 조건으로 ③을 판정한다. 상한 검사와 값 보존은 이전 해석이 없거나 `clarify`인 경우에도 적용한다. 다만 `CONDITION_LIMIT_EXCEEDED` 안내는 유효한 recommend/refine 이전 해석이 있는 CHAT에서 현재 최종 intent가 recommend 또는 refine일 때만 반환한다. `previousChangeNotApplied`가 있는 요청의 대상 불명 판정은 새 조건 적용과 ③ 상한 검사보다 먼저 한다.
+**처리 순서:** ① 조건 병합 → ② 기존 정책 적용(series/variety의 시간 조건 제거, SourceMap 정리, ignoredConditions 기록)과 중복 제거 → ③ 상한 검사(아래 "상한 초과와 대상 불명 안내") → ④ 미지원 조건 판정 → ⑤ 해당하면 CONDITION_NOTICE로 종료, 아니면 검색한다. 조건을 임의로 빼고 검색하지 않는다. 예외는 제외 칸 `countriesNone`·`languagesNone`뿐이다: 그 환경의 검색 함수가 해당 필터를 지원하지 않으면 ④의 미지원 조건으로 보지 않고, 해석과 `conditionSources`에는 그대로 둔 채 검색 입력에서만 뺀다(안내 없음, 3절). 같은 요청에 다른 미지원 조건이 남아 있으면 그 조건의 기존 안내를 그대로 따른다. 병합·정리 단계에서 목록을 100개로 자르거나 새 값을 덜어내지 않으며, 값을 잃지 않은 최종 조건으로 ③을 판정한다. 상한 검사와 값 보존은 이전 해석이 없거나 `clarify`인 경우에도 적용한다. 다만 `CONDITION_LIMIT_EXCEEDED` 안내는 유효한 recommend/refine 이전 해석이 있는 CHAT에서 현재 최종 intent가 recommend 또는 refine일 때만 반환한다. `previousChangeNotApplied`가 있는 요청의 대상 불명 판정은 새 조건 적용과 ③ 상한 검사보다 먼저 한다.
 
 **코드와 고정 문구:** 문구는 chat이 messageCode로 조립한다. recommend는 notice 필드를 null로 보낸다.
 
@@ -206,7 +217,7 @@ execution은 단계별 운영 계측을 위한 확장 metadata이며 추천 판�
   - **적용 시점.** 위 판정은 recommend가 구현해 배포한 뒤부터 적용한다. 그 전까지 recommend는 아래 "구현 전 동작"으로 답한다. 요청·응답의 필드와 안내 코드는 바뀌지 않는다.
 - **구현 전 동작(recommend#56 구현, 위 판정을 recommend가 구현할 때까지).** 구현은 문장을 낱말 규칙으로 읽어 해제 대상을 판정하므로 `previousChangeNotApplied`가 있는 요청에서 아래처럼 좁게 동작한다. 위 판정을 구현하면 이 항목을 지운다.
   - **인정하는 해제 대상:** 이전 해석에 남아 있는 미지원 조건 종류(제목 제외·기준 작품·특정 회차 등)와 장르 이름·저장된 인물 이름. 이 밖의 말, 곧 **지원 조건을 이름으로 푸는 말**(예: "시간 제한은 빼고 코미디로", "연도·국가·등급 조건은 빼줘")과 지시어("그 조건은 빼줘")는 대상이 분명해 보여도 이번 변경 전체를 `CONDITION_TARGET_UNSPECIFIED`로 보류한다. TV 시간 조건을 푸는 말도 이 요청에서는 보류한다(`previousConditionNoticeCode` 요청의 TV 시간 해제는 기존대로 시간만 풀고 검색한다).
-  - **이미 있던 매체·등급·연도 같은 조건의 값은 모델이 바꿔도 이전 값을 유지한다.** 사용자가 값을 바꾸려는 말인지 모델의 임의 변경인지 conditionSources로 가를 수 없어서다. 국가·언어 목록은 이전 값에 새 값을 합치고, 새로 더한 조건은 적용한다. 시간 경계만 모델이 낸 값을 받는다(화면 선택·최종 수정의 시간이 이전 값보다 우선).
+  - **이미 있던 매체·등급·연도 같은 조건의 값은 모델이 바꿔도 이전 값을 유지한다.** 사용자가 값을 바꾸려는 말인지 모델의 임의 변경인지 conditionSources로 가를 수 없어서다. 국가·언어 목록은 이전 값에 새 값을 합치고(이번 질문이 제외 칸 `countriesNone`·`languagesNone`에 넣은 코드는 다시 합치지 않는다, 3절), 새로 더한 조건은 적용한다. 시간 경계만 모델이 낸 값을 받는다(화면 선택·최종 수정의 시간이 이전 값보다 우선).
   - **알려진 한계:** 해제 동사 하나에 대상이 여럿이면 대상 위치로 판정해 일부가 빠질 수 있다. 값을 바꾸겠다는 말("2010년 이후를 2020년 이후로 바꿔줘", "한국 말고 미국으로")은 적용되지 않거나 이전 값이 남는다. "두 편 더 빼줘"처럼 제외를 더하는 뜻의 "빼줘"도 해제어로 읽어 대상 불명 안내가 나간다. 러닝타임 보존과 해제한 장르가 의미 검색 문장에 남는 사례도 여기에 든다.
 - 응답이 이전 해석과 같지 않거나 이전 해석이 없거나, 요청에 필드가 없는데 `CONDITION_TARGET_UNSPECIFIED`가 오는 등 요청과 맞지 않으면 chat과 recommend 모두 적용 상태를 저장하기 전에 거절한다. 두 코드의 검증은 위 네 코드의 "해석에서 계산한 최우선 코드와 같아야 한다" 검사와 별도 분기이며, 해석 동등성은 필드 순서와 무관하게 비교하되 누락과 명시한 빈 배열을 구분한다.
 - 유효한 이전 추천·수정 해석이 없는 경우(예: 이전 해석 없음, 이전 intent가 `clarify`)에 이번 요청의 해석 자체가 상한을 넘으면 값을 자르거나 검색을 호출하지 않고 검색 전에 `502`로 종료한다. 이 경우의 사용자 안내 계약은 아직 정하지 않았으며 정해질 때까지 이 동작을 유지한다. 요청 본문 자체의 상한 위반은 기존 `400 COMMON_INVALID_INPUT`을 유지한다.
