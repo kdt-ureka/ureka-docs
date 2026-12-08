@@ -9,7 +9,7 @@
 | 열 | 타입 | 내용 |
 |---|---|---|
 | `user_id` | UUID NOT NULL | 회원 JWT `sub` |
-| `event_id` | TEXT NOT NULL, 1~128자 | 상세 보기는 content가 만든 UUID 문자열, 보러 가기는 chat의 `Idempotency-Key`, 관심 없음은 chat이 보낸 값 |
+| `event_id` | TEXT NOT NULL, 1~128자 | 상세 보기는 content가 만든 UUID 문자열, 보러 가기는 chat이 저장 때 발급한 `idempotency_id`, 관심 없음은 chat이 저장 성공마다 발급한 UUID |
 | `content_id` | UUID NOT NULL | `catalog.contents` 참조, 작품 영구 삭제 시 ON DELETE CASCADE |
 | `action` | TEXT NOT NULL | CHECK `DETAIL_VIEW`, `WATCH_CLICK`, `NOT_INTERESTED` |
 | `screen` | TEXT NOT NULL | CHECK `HOME`, `SEARCH`, `CONTENT_DETAIL`, `RECOMMENDATION`, `DIRECT` |
