@@ -259,6 +259,17 @@
               "minItems": 1,
               "maxItems": 100,
               "uniqueItems": true
+            },
+            "countries_none": {
+              "description": "제외 국가. 작품의 국가가 하나라도 이 목록에 있으면 뺀다. 국가가 없는 작품은 통과. v3 정의서 3.3절",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Z]{2}$"
+              },
+              "minItems": 1,
+              "maxItems": 100,
+              "uniqueItems": true
             }
           },
           "additionalProperties": false
