@@ -6,7 +6,7 @@
   "counts": {
     "auth_db": 9,
     "chat_db": 15,
-    "content_db": 25,
+    "content_db": 26,
     "ops_db": 6
   },
   "tables": [
@@ -4397,15 +4397,15 @@
           "type": "TEXT",
           "required": "필수",
           "default": "'shift_scale_v1'",
-          "description": "정책이 쓰는 식. shift_scale_v1은 v1의 식(1 - distance / 2), minmax_pool_v1은 v2의 식(후보 풀 안에서 최솟값·최댓값 정규화)",
-          "origin": "v2.1 계승; 허용 값 추가는 ureka-content V19 (검색 함수 v2)"
+          "description": "정책이 쓰는 식. shift_scale_v1은 v1의 식(1 - distance / 2), minmax_pool_v1은 v2의 식(후보 풀 안에서 최솟값·최댓값 정규화), minmax_pool_v3은 v3의 식(정규화는 v2와 같고, 취향 항에 클릭 취향과 국가를 넣음)",
+          "origin": "v2.1 계승; 허용 값 추가는 ureka-content V19 (검색 함수 v2), V28 (검색 함수 v3)"
         },
         {
           "name": "semantic_weight",
           "type": "NUMERIC(5,4)",
           "required": "필수",
           "default": "명시 입력",
-          "description": "의미 항의 가중치. rag-rerank-v1과 rag-rerank-v2 모두 0.8500",
+          "description": "의미 항의 가중치. rag-rerank-v1, rag-rerank-v2, rag-rerank-v3 모두 0.8500",
           "origin": "v2.1 계승"
         },
         {
@@ -4413,7 +4413,7 @@
           "type": "NUMERIC(5,4)",
           "required": "필수",
           "default": "명시 입력",
-          "description": "shift_scale_v1에서는 평점·투표 수 항의 가중치, minmax_pool_v1에서는 정규화 log(1 + vote_count) 항의 가중치. rag-rerank-v1과 rag-rerank-v2 모두 0.1500",
+          "description": "shift_scale_v1에서는 평점·투표 수 항의 가중치, minmax_pool_v1과 minmax_pool_v3에서는 정규화 log(1 + vote_count) 항의 가중치. rag-rerank-v1, rag-rerank-v2, rag-rerank-v3 모두 0.1500",
           "origin": "v2.1 계승"
         },
         {
@@ -4421,7 +4421,7 @@
           "type": "INTEGER",
           "required": "선택",
           "default": "명시 입력",
-          "description": "shift_scale_v1에서만 쓴다. rag-rerank-v1은 10000. minmax_pool_v1에서는 NULL",
+          "description": "shift_scale_v1에서만 쓴다. rag-rerank-v1은 10000. minmax_pool_v1과 minmax_pool_v3에서는 NULL",
           "origin": "v2.1 계승; NULL 허용은 ureka-content V19 (검색 함수 v2)"
         },
         {
@@ -4429,7 +4429,7 @@
           "type": "NUMERIC(5,4)",
           "required": "선택",
           "default": "명시 입력",
-          "description": "minmax_pool_v1에서만 쓴다. 취향 항의 가중치. rag-rerank-v2는 0.2000",
+          "description": "minmax_pool_v1과 minmax_pool_v3에서 쓴다. 취향 항의 가중치. rag-rerank-v2와 rag-rerank-v3은 0.2000",
           "origin": "ureka-content V19 (검색 함수 v2)"
         },
         {
@@ -4437,7 +4437,7 @@
           "type": "NUMERIC(5,4)",
           "required": "선택",
           "default": "명시 입력",
-          "description": "minmax_pool_v1에서만 쓴다. 취향 안에서 장르 일치의 비율. rag-rerank-v2는 0.7000",
+          "description": "minmax_pool_v1과 minmax_pool_v3에서 쓴다. 취향 안에서 장르 항의 비율. rag-rerank-v2와 rag-rerank-v3은 0.7000",
           "origin": "ureka-content V19 (검색 함수 v2)"
         },
         {
@@ -4445,8 +4445,56 @@
           "type": "NUMERIC(5,4)",
           "required": "선택",
           "default": "명시 입력",
-          "description": "minmax_pool_v1에서만 쓴다. 취향 안에서 시대 일치의 비율. rag-rerank-v2는 0.3000",
+          "description": "minmax_pool_v1에서만 쓴다. 취향 안에서 시대 일치의 비율. rag-rerank-v2는 0.3000. minmax_pool_v3에서는 NULL(v3은 시대를 쓰지 않음)",
           "origin": "ureka-content V19 (검색 함수 v2)"
+        },
+        {
+          "name": "preference_country_weight",
+          "type": "NUMERIC(5,4)",
+          "required": "선택",
+          "default": "명시 입력",
+          "description": "minmax_pool_v3에서만 쓴다. 취향 안에서 국가 항의 비율. rag-rerank-v3은 0.3000",
+          "origin": "ureka-content V28 (검색 함수 v3, 병합 전)"
+        },
+        {
+          "name": "click_boost_cap",
+          "type": "NUMERIC(6,4)",
+          "required": "선택",
+          "default": "명시 입력",
+          "description": "minmax_pool_v3에서만 쓴다. 클릭 점수의 상한 배율(v3 정의서 4.2절). 1보다 크다. rag-rerank-v3은 3.0000",
+          "origin": "ureka-content V28 (검색 함수 v3, 병합 전)"
+        },
+        {
+          "name": "click_min_count",
+          "type": "INTEGER",
+          "required": "선택",
+          "default": "명시 입력",
+          "description": "minmax_pool_v3에서만 쓴다. 클릭 점수를 주는 최소 편수(4.2절). rag-rerank-v3은 2",
+          "origin": "ureka-content V28 (검색 함수 v3, 병합 전)"
+        },
+        {
+          "name": "click_share_basis",
+          "type": "NUMERIC(5,4)",
+          "required": "선택",
+          "default": "명시 입력",
+          "description": "minmax_pool_v3에서만 쓴다. 클릭 점수의 비중 기준(4.2절). rag-rerank-v3은 0.3000",
+          "origin": "ureka-content V28 (검색 함수 v3, 병합 전)"
+        },
+        {
+          "name": "click_trust_cap",
+          "type": "NUMERIC(5,4)",
+          "required": "선택",
+          "default": "명시 입력",
+          "description": "minmax_pool_v3에서만 쓴다. 온보딩 값이 있는 항목의 신뢰도 상한(4.3절). rag-rerank-v3은 0.5000",
+          "origin": "ureka-content V28 (검색 함수 v3, 병합 전)"
+        },
+        {
+          "name": "click_trust_basis",
+          "type": "INTEGER",
+          "required": "선택",
+          "default": "명시 입력",
+          "description": "minmax_pool_v3에서만 쓴다. 신뢰도가 1이 되는 누른 작품 수(4.3절의 신뢰도 기준 편수). rag-rerank-v3은 5",
+          "origin": "ureka-content V28 (검색 함수 v3, 병합 전)"
         },
         {
           "name": "is_active",
@@ -4476,12 +4524,12 @@
       "constraints": [
         "PRIMARY KEY (policy_version)",
         "CHECK (char_length(btrim(policy_version)) > 0)",
-        "CHECK (cosine_transform IN ('shift_scale_v1', 'minmax_pool_v1'))",
+        "CHECK (cosine_transform IN ('shift_scale_v1', 'minmax_pool_v1', 'minmax_pool_v3'))",
         "CHECK (semantic_weight BETWEEN 0 AND 1 AND quality_weight BETWEEN 0 AND 1)",
         "CHECK (semantic_weight + quality_weight = 1.0000)",
         "CHECK (vote_count_cap > 0)",
         "CHECK (description IS NULL OR char_length(btrim(description)) > 0)",
-        "CHECK ((cosine_transform = 'shift_scale_v1' AND vote_count_cap IS NOT NULL AND preference_weight IS NULL AND preference_genre_weight IS NULL AND preference_era_weight IS NULL) OR (cosine_transform = 'minmax_pool_v1' AND vote_count_cap IS NULL AND preference_weight IS NOT NULL AND preference_weight BETWEEN 0 AND 1 AND preference_genre_weight IS NOT NULL AND preference_genre_weight BETWEEN 0 AND 1 AND preference_era_weight IS NOT NULL AND preference_era_weight BETWEEN 0 AND 1))"
+        "CHECK ((cosine_transform = 'shift_scale_v1' AND vote_count_cap IS NOT NULL AND preference_weight IS NULL AND preference_genre_weight IS NULL AND preference_era_weight IS NULL AND preference_country_weight IS NULL AND click_boost_cap IS NULL AND click_min_count IS NULL AND click_share_basis IS NULL AND click_trust_cap IS NULL AND click_trust_basis IS NULL) OR (cosine_transform = 'minmax_pool_v1' AND vote_count_cap IS NULL AND preference_weight IS NOT NULL AND preference_weight BETWEEN 0 AND 1 AND preference_genre_weight IS NOT NULL AND preference_genre_weight BETWEEN 0 AND 1 AND preference_era_weight IS NOT NULL AND preference_era_weight BETWEEN 0 AND 1 AND preference_country_weight IS NULL AND click_boost_cap IS NULL AND click_min_count IS NULL AND click_share_basis IS NULL AND click_trust_cap IS NULL AND click_trust_basis IS NULL) OR (cosine_transform = 'minmax_pool_v3' AND vote_count_cap IS NULL AND preference_weight IS NOT NULL AND preference_weight BETWEEN 0 AND 1 AND preference_genre_weight IS NOT NULL AND preference_genre_weight BETWEEN 0 AND 1 AND preference_era_weight IS NULL AND preference_country_weight IS NOT NULL AND preference_country_weight BETWEEN 0 AND 1 AND click_boost_cap IS NOT NULL AND click_boost_cap > 1 AND click_min_count IS NOT NULL AND click_min_count >= 1 AND click_share_basis IS NOT NULL AND click_share_basis > 0 AND click_share_basis <= 1 AND click_trust_cap IS NOT NULL AND click_trust_cap BETWEEN 0 AND 1 AND click_trust_basis IS NOT NULL AND click_trust_basis >= 1))"
       ],
       "indexes": [
         "CREATE UNIQUE INDEX rag_one_active_policy_per_formula_uq ON rag.rerank_policies (cosine_transform) WHERE is_active;"
@@ -4489,14 +4537,80 @@
       "rules": [
         "정책 행은 새 버전 추가로 관리. 버전 없는 상수 SQL에 가중치를 중복 관리하지 않음.",
         "완성된 재정렬 수식·품질 회귀는 AI팀이 실제 검색 SQL에서 제공. 설계 완료를 검색 구현 완료로 표시하지 않음.",
-        "활성 정책은 식(cosine_transform)마다 하나다. recommend가 v2로 전환하기 전까지 rag-rerank-v1과 rag-rerank-v2가 동시에 활성이다 (ureka-content V19).",
-        "검색 함수는 자기 식의 정책만 받는다. v1 함수에 rag-rerank-v2를 넣거나 v2 함수에 rag-rerank-v1을 넣으면 POLICY_VERSION_UNAVAILABLE로 거절한다 (v1 함수의 확인은 ureka-content V20)."
+        "활성 정책은 식(cosine_transform)마다 하나다. recommend가 전환하는 동안 rag-rerank-v1, rag-rerank-v2, rag-rerank-v3이 동시에 활성이다 (ureka-content V19, V28).",
+        "검색 함수는 자기 식의 정책만 받는다. v1 함수는 shift_scale_v1, v2 함수는 minmax_pool_v1, v3 함수는 minmax_pool_v3의 활성 정책만 받고, 다른 식의 정책은 POLICY_VERSION_UNAVAILABLE로 거절한다 (v1 함수의 확인은 ureka-content V20).",
+        "값을 바꾼 정책은 새 이름의 행으로 추가한다. #154처럼 같은 식의 정책 여러 개(예: rag-rerank-v3.1)를 시험할 때는 행을 비활성으로 넣어 두고, 시험할 정책으로 활성 표시를 옮겨 가며 돌린다. 검색 함수는 꺼진 정책 이름을 POLICY_VERSION_UNAVAILABLE로 거절한다.",
+        "시험 정책으로 활성 표시를 옮기는 일은 시험용(로컬) DB에서만 하고, 끝나면 rag-rerank-v3을 다시 활성으로 둔다. 서비스가 쓰는 DB(dev, prod)에서는 옮기지 않는다. 서비스가 v3을 쓰는 환경에서 옮기면 rag-rerank-v3 요청이 거절되어 추천이 멈추기 때문이다."
       ],
       "logical": [],
       "database": "content_db",
       "coverage": "설계 기준선 전체 속성",
       "evidence": "v2.1 원천 속성 계승 + 11/03 AI 답변/TV 변경 + CN 상세 설계",
       "review_status": "최종 제출 설계 기준선; 구현/이행 검증은 Phase 3"
+    },
+    {
+      "name": "rag.preference_base_rates",
+      "title": "클릭 취향의 기준 비율",
+      "fields": [
+        {
+          "name": "dimension",
+          "type": "TEXT",
+          "required": "필수",
+          "default": "명시 입력",
+          "description": "genre 또는 country",
+          "origin": "ureka-content V28 (검색 함수 v3, 병합 전)"
+        },
+        {
+          "name": "key",
+          "type": "TEXT",
+          "required": "필수",
+          "default": "명시 입력",
+          "description": "장르는 rag.preference_genre_key의 값(번호를 문자로), 국가는 국가 코드",
+          "origin": "ureka-content V28 (검색 함수 v3, 병합 전)"
+        },
+        {
+          "name": "content_count",
+          "type": "INTEGER",
+          "required": "필수",
+          "default": "명시 입력",
+          "description": "그 장르(국가)가 붙은 검색 가능한 작품 수",
+          "origin": "ureka-content V28 (검색 함수 v3, 병합 전)"
+        },
+        {
+          "name": "total_count",
+          "type": "INTEGER",
+          "required": "필수",
+          "default": "명시 입력",
+          "description": "검색 가능한 작품 전체 수",
+          "origin": "ureka-content V28 (검색 함수 v3, 병합 전)"
+        },
+        {
+          "name": "counted_at",
+          "type": "TIMESTAMPTZ",
+          "required": "필수",
+          "default": "명시 입력",
+          "description": "센 시각",
+          "origin": "ureka-content V28 (검색 함수 v3, 병합 전)"
+        }
+      ],
+      "constraints": [
+        "PRIMARY KEY (dimension, key)",
+        "CHECK (dimension IN ('genre', 'country'))",
+        "CHECK (char_length(key) > 0)",
+        "CHECK (content_count >= 1 AND content_count <= total_count)"
+      ],
+      "indexes": [],
+      "rules": [
+        "기준 비율은 content_count ÷ total_count다. 세는 범위는 검색 가능 표시가 참인 작품 전체이고, 작품이 0편인 장르(국가)는 행을 두지 않는다.",
+        "rag.refresh_preference_base_rates()가 표를 비우고 한 트랜잭션 안에서 다시 채운다. 마이그레이션 V28이 한 번 부르고, 작품을 넣는 작업(ureka-local seed, content 시험)이 넣은 뒤 부른다.",
+        "표가 비어 있으면 검색 함수 v3은 POLICY_VERSION_UNAVAILABLE로 거절한다.",
+        "권한: 세 함수 모두 PUBLIC 실행 권한을 회수한다. 검색 함수의 소유 역할(<db>_rag_search_definer)은 이 표의 SELECT와 rag.preference_genre_key의 EXECUTE만 가지고, 쓰기 권한은 없다. 호출 역할(<db>_recommend_search)은 rag.search_contents_v3의 EXECUTE만 가지고, 이 표와 두 보조 함수에는 권한이 없다. rag.refresh_preference_base_rates는 호출자 권한(SECURITY INVOKER)으로 실행하고 search_path를 pg_catalog, pg_temp로 고정한다. 이 함수와 rag.preference_genre_key, 이 표의 소유자는 마이그레이션을 실행한 계정이고, 검색 함수의 소유 역할에 넘기지 않는다. 그래서 다시 세는 함수는 표의 소유자만 부를 수 있다. 적재 계정에 실행 권한을 줄지는 적재 연동 때 정한다."
+      ],
+      "logical": [],
+      "database": "content_db",
+      "coverage": "검색 함수 v3 정의서 4.4절 전체 속성",
+      "evidence": "18_검색함수_v3_인터페이스_정의서.md 4.4절, ureka-content V28",
+      "review_status": "DB 계약 반영; ureka-content PR 병합 전"
     },
     {
       "name": "rag.content_search_documents",
