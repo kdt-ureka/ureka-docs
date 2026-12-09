@@ -2181,7 +2181,7 @@ CHECK (content_count >= 1 AND content_count <= total_count)
 | 함수 | 하는 일 |
 |---|---|
 | `rag.preference_genre_key(integer) → integer` | v3 정의서 4.2절의 장르 묶음 규칙. 10759 → 28, 878·10765 → 14, 10768 → 10752이고, 나머지 번호는 그대로다. 기준 비율을 셀 때와 검색 함수 v3이 같은 규칙을 쓰도록 함수 하나에 둔다. IMMUTABLE |
-| `rag.refresh_preference_base_rates() → void` | 표를 비우고, 검색 가능한 작품(`catalog.contents.is_searchable`)으로 다시 채운다. 한 작품에 같은 묶음의 번호가 두 개 붙어 있어도(예: 14와 878) 한 번만 센다. 표 잠금(SHARE ROW EXCLUSIVE)을 잡으므로 두 곳에서 동시에 부르면 뒤의 호출이 기다린다. 비우고 채우는 일이 한 트랜잭션 안에서 일어나므로, 검색 함수는 이전 값이나 새 값 가운데 하나만 본다 |
+| `rag.refresh_preference_base_rates() → void` | 표를 비우고, 검색 가능한 작품(`catalog.contents.is_searchable`)으로 다시 채운다. 한 작품에 같은 묶음의 번호가 두 개 붙어 있어도(예: 14와 878) 한 번만 센다. 호출자 권한(SECURITY INVOKER)으로 실행하고 `search_path`를 고정한다. 표 잠금(SHARE ROW EXCLUSIVE)을 잡으므로 두 곳에서 동시에 부르면 뒤의 호출이 기다린다. 비우고 채우는 일이 한 트랜잭션 안에서 일어나므로, 검색 함수는 이전 값이나 새 값 가운데 하나만 본다 |
 
 두 함수는 검색 함수처럼 `06_구조DDL_SQL`에 넣지 않는다. 정의는 ureka-content V28에 있다.
 
@@ -2191,9 +2191,9 @@ CHECK (content_count >= 1 AND content_count <= total_count)
 - 다시 세는 때: 마이그레이션 V28이 한 번 부른다. 작품을 넣거나 지식베이스 데이터(작품, 장르, 국가, 검색 가능 표시)를 고치는 작업은 같은 작업 안에서 `rag.refresh_preference_base_rates()`를 부른다. ureka-local은 seed를 넣은 뒤에, content의 시험은 시험 데이터를 넣은 뒤에 부른다. 정기적으로 다시 세는 일은 새 작품을 추가하게 될 때 정한다.
 - 다시 세는 함수를 둔 이유: v3 정의서 4.4절의 원안은 마이그레이션만 표를 채운다. 그런데 ureka-local은 content의 Flyway가 끝난 뒤 seed로 작품을 넣고, content의 시험은 시험마다 작품을 다시 넣는다. 마이그레이션 때는 작품이 없어 표가 비므로, 작품을 넣은 뒤 다시 셀 방법이 필요하다.
 - 표가 비어 있으면 검색 함수 v3은 `POLICY_VERSION_UNAVAILABLE`로 거절한다. 장르와 국가가 붙은 검색 가능한 작품이 하나도 없는 DB에서는 다시 세어도 표가 비고, v3을 쓸 수 없다.
-- 권한: 검색 함수의 소유 역할(`<db>_rag_search_definer`)은 이 표의 SELECT와 `rag.preference_genre_key`의 EXECUTE만 가진다. 호출 역할(`<db>_recommend_search`)은 이 표와 두 함수에 권한이 없다. `rag.refresh_preference_base_rates`는 PUBLIC 실행을 회수해서, 표의 소유자(마이그레이션을 실행한 계정)만 부를 수 있다. 적재 계정에 실행 권한을 줄지는 적재 연동 때 정한다.
+- 권한: 세 함수 모두 PUBLIC 실행 권한을 회수한다. 검색 함수의 소유 역할(`<db>_rag_search_definer`)은 이 표의 SELECT와 `rag.preference_genre_key`의 EXECUTE만 가지고, 쓰기 권한은 없다. 호출 역할(`<db>_recommend_search`)은 `rag.search_contents_v3`의 EXECUTE만 가지고, 이 표와 두 보조 함수에는 권한이 없다. `rag.refresh_preference_base_rates`는 호출자 권한(SECURITY INVOKER)으로 실행하고 `search_path`를 `pg_catalog, pg_temp`로 고정한다. 이 함수와 `rag.preference_genre_key`, 이 표의 소유자는 마이그레이션을 실행한 계정이고, 검색 함수의 소유 역할에 넘기지 않는다. 그래서 다시 세는 함수는 표의 소유자만 부를 수 있다. 적재 계정에 실행 권한을 줄지는 적재 연동 때 정한다.
 - 이 표는 content의 검색 함수 v3만 읽는다.
-- 구현과 검증의 상태 (2026-12-09): V28은 ureka-content 브랜치 `feat/67-search-contents-v3`에 있고 아직 병합 전이다. 서버 DB 덤프(2026-11-27, 검색 가능한 작품 29,940편)를 복원한 측정 전용 DB에서 다시 센 국가별 작품 수는 US 8,814편, KR 8,116편, JP 4,036편이다. v3 정의서 4.5절의 국가별 작품 수(나종원 님 실측)와 같다.
+- 구현과 검증의 상태 (2026-12-09): V28은 ureka-content 브랜치 `feat/67-search-contents-v3`에 있고 아직 병합 전이다. 서버 DB 덤프(2026-11-27, 검색 가능한 작품 29,940편)를 복원한 측정 전용 DB에서 다시 센 국가별 작품 수는 US 8,814편, KR 8,116편, JP 4,036편이다. v3 정의서 4.5절의 국가별 작품 수(recommend 담당이 같은 덤프로 센 값)와 같다.
 
 ### rag.content_search_documents — 콘텐츠 검색문서 버전
 
