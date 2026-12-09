@@ -16,15 +16,16 @@
 | `occurred_at` | TIMESTAMPTZ NOT NULL | 행동 시각 |
 | `created_at` | TIMESTAMPTZ NOT NULL DEFAULT now() | 저장 시각 |
 
-- 기본 키는 `(user_id, event_id)`다. 같은 키가 다시 오면 저장하지 않는다.
+- 기본 키는 `(user_id, event_id)`다. 보관 중인 보러 가기 행에 같은 키가 다시 오면 저장하지 않는다. 관심 없음은 회원·작품 키로 중복을 처리하며, 삭제되거나 덮어써져 보관되지 않은 이벤트 ID는 전역 중복 판정하지 않는다.
 - 관심 없음은 유일 인덱스 `(user_id, content_id) WHERE action = 'NOT_INTERESTED'`로 회원·작품마다 한 줄만 둔다. 다시 오면 `occurred_at`만 바꾼다.
+- 관심 없음이 있으면 같은 작품의 새 보러 가기는 저장하지 않는다. 관심 없음이 새로 오면 그 작품의 보러 가기 줄을 삭제한 뒤 관심 없음 한 줄을 저장한다. 상세 보기 줄은 유지한다. 알림의 처리는 회원 단위로 직렬화하고, 삭제와 저장을 한 트랜잭션으로 묶는다.
 - 조회 인덱스는 `(user_id, occurred_at DESC)`다.
 - 무게는 저장하지 않는다. 무게는 [API 계약](../../api/회원별_클릭_취향_계약.md)의 표로 요약을 만들 때 정한다.
 
 ### 요약 만들기 (INT-CONTENT-005)
 
 1. 보관 기간(3개월) 안의 줄만 쓴다.
-2. 관심 없음이 있는 작품 가운데 보러 가기가 있던 작품은 `clicks`와 `ignoredContentIds` 어디에도 넣지 않는다. 보러 가기가 없던 작품은 `ignoredContentIds`에만 넣는다.
+2. 관심 없음이 있는 작품은 `clicks`에서 제외하고 `ignoredContentIds`에 넣는다. 보러 가기와 관심 없음이 동시에 남아 있더라도 관심 없음을 우선한다.
 3. 추천 결과(`screen = RECOMMENDATION`)의 상세 보기나 보러 가기 기록이 하나라도 있는 작품은 무게 0으로 본다.
 4. 남은 작품마다 가장 강한 행동의 무게를 고르고, 무게가 0보다 큰 작품만 남긴다.
 5. 작품의 가장 최근 `occurred_at`이 새로운 순서로 30개를 `clicks`에 넣는다.
