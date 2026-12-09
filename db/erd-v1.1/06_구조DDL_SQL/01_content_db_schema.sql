@@ -485,12 +485,12 @@ COMMENT ON COLUMN rag.rerank_policies.vote_count_cap IS 'shift_scale_v1에서만
 COMMENT ON COLUMN rag.rerank_policies.preference_weight IS 'minmax_pool_v1과 minmax_pool_v3에서 쓴다. 취향 항의 가중치. rag-rerank-v2와 rag-rerank-v3은 0.2000 / ureka-content V19 (검색 함수 v2)';
 COMMENT ON COLUMN rag.rerank_policies.preference_genre_weight IS 'minmax_pool_v1과 minmax_pool_v3에서 쓴다. 취향 안에서 장르 항의 비율. rag-rerank-v2와 rag-rerank-v3은 0.7000 / ureka-content V19 (검색 함수 v2)';
 COMMENT ON COLUMN rag.rerank_policies.preference_era_weight IS 'minmax_pool_v1에서만 쓴다. 취향 안에서 시대 일치의 비율. rag-rerank-v2는 0.3000. minmax_pool_v3에서는 NULL(v3은 시대를 쓰지 않음) / ureka-content V19 (검색 함수 v2)';
-COMMENT ON COLUMN rag.rerank_policies.preference_country_weight IS 'minmax_pool_v3에서만 쓴다. 취향 안에서 국가 항의 비율. rag-rerank-v3은 0.3000 / ureka-content V28 (검색 함수 v3, 병합 전)';
-COMMENT ON COLUMN rag.rerank_policies.click_boost_cap IS 'minmax_pool_v3에서만 쓴다. 클릭 점수의 상한 배율(v3 정의서 4.2절). 1보다 크다. rag-rerank-v3은 3.0000 / ureka-content V28 (검색 함수 v3, 병합 전)';
-COMMENT ON COLUMN rag.rerank_policies.click_min_count IS 'minmax_pool_v3에서만 쓴다. 클릭 점수를 주는 최소 편수(4.2절). rag-rerank-v3은 2 / ureka-content V28 (검색 함수 v3, 병합 전)';
-COMMENT ON COLUMN rag.rerank_policies.click_share_basis IS 'minmax_pool_v3에서만 쓴다. 클릭 점수의 비중 기준(4.2절). rag-rerank-v3은 0.3000 / ureka-content V28 (검색 함수 v3, 병합 전)';
-COMMENT ON COLUMN rag.rerank_policies.click_trust_cap IS 'minmax_pool_v3에서만 쓴다. 온보딩 값이 있는 항목의 신뢰도 상한(4.3절). rag-rerank-v3은 0.5000 / ureka-content V28 (검색 함수 v3, 병합 전)';
-COMMENT ON COLUMN rag.rerank_policies.click_trust_basis IS 'minmax_pool_v3에서만 쓴다. 신뢰도가 1이 되는 누른 작품 수(4.3절의 신뢰도 기준 편수). rag-rerank-v3은 5 / ureka-content V28 (검색 함수 v3, 병합 전)';
+COMMENT ON COLUMN rag.rerank_policies.preference_country_weight IS 'minmax_pool_v3에서만 쓴다. 취향 안에서 국가 항의 비율. rag-rerank-v3은 0.3000 / ureka-content V28 (검색 함수 v3)';
+COMMENT ON COLUMN rag.rerank_policies.click_boost_cap IS 'minmax_pool_v3에서만 쓴다. 클릭 점수의 상한 배율(v3 정의서 4.2절). 1보다 크다. rag-rerank-v3은 3.0000 / ureka-content V28 (검색 함수 v3)';
+COMMENT ON COLUMN rag.rerank_policies.click_min_count IS 'minmax_pool_v3에서만 쓴다. 클릭 점수를 주는 최소 편수(4.2절). rag-rerank-v3은 2 / ureka-content V28 (검색 함수 v3)';
+COMMENT ON COLUMN rag.rerank_policies.click_share_basis IS 'minmax_pool_v3에서만 쓴다. 클릭 점수의 비중 기준(4.2절). rag-rerank-v3은 0.3000 / ureka-content V28 (검색 함수 v3)';
+COMMENT ON COLUMN rag.rerank_policies.click_trust_cap IS 'minmax_pool_v3에서만 쓴다. 온보딩 값이 있는 항목의 신뢰도 상한(4.3절). rag-rerank-v3은 0.5000 / ureka-content V28 (검색 함수 v3)';
+COMMENT ON COLUMN rag.rerank_policies.click_trust_basis IS 'minmax_pool_v3에서만 쓴다. 신뢰도가 1이 되는 누른 작품 수(4.3절의 신뢰도 기준 편수). rag-rerank-v3은 5 / ureka-content V28 (검색 함수 v3)';
 COMMENT ON COLUMN rag.rerank_policies.is_active IS ' / v2.1 계승';
 COMMENT ON COLUMN rag.rerank_policies.created_at IS ' / v2.1 계승';
 COMMENT ON COLUMN rag.rerank_policies.description IS ' / v2.1 계승';
@@ -507,11 +507,11 @@ CREATE TABLE rag.preference_base_rates (
     CHECK (char_length(key) > 0),
     CHECK (content_count >= 1 AND content_count <= total_count)
 );
-COMMENT ON COLUMN rag.preference_base_rates.dimension IS 'genre 또는 country / ureka-content V28 (검색 함수 v3, 병합 전)';
-COMMENT ON COLUMN rag.preference_base_rates.key IS '장르는 rag.preference_genre_key의 값(번호를 문자로), 국가는 국가 코드 / ureka-content V28 (검색 함수 v3, 병합 전)';
-COMMENT ON COLUMN rag.preference_base_rates.content_count IS '그 장르(국가)가 붙은 검색 가능한 작품 수 / ureka-content V28 (검색 함수 v3, 병합 전)';
-COMMENT ON COLUMN rag.preference_base_rates.total_count IS '검색 가능한 작품 전체 수 / ureka-content V28 (검색 함수 v3, 병합 전)';
-COMMENT ON COLUMN rag.preference_base_rates.counted_at IS '센 시각 / ureka-content V28 (검색 함수 v3, 병합 전)';
+COMMENT ON COLUMN rag.preference_base_rates.dimension IS 'genre 또는 country / ureka-content V28 (검색 함수 v3)';
+COMMENT ON COLUMN rag.preference_base_rates.key IS '장르는 rag.preference_genre_key의 값(번호를 문자로), 국가는 국가 코드 / ureka-content V28 (검색 함수 v3)';
+COMMENT ON COLUMN rag.preference_base_rates.content_count IS '그 장르(국가)가 붙은 검색 가능한 작품 수 / ureka-content V28 (검색 함수 v3)';
+COMMENT ON COLUMN rag.preference_base_rates.total_count IS '검색 가능한 작품 전체 수 / ureka-content V28 (검색 함수 v3)';
+COMMENT ON COLUMN rag.preference_base_rates.counted_at IS '센 시각 / ureka-content V28 (검색 함수 v3)';
 
 -- 콘텐츠 검색문서 버전
 CREATE TABLE rag.content_search_documents (
@@ -700,6 +700,20 @@ CREATE TABLE catalog.member_content_ratings (
     CHECK (review_text IS NULL OR char_length(review_text) BETWEEN 1 AND 200)
 );
 
+CREATE TABLE catalog.member_preference_events (
+    user_id UUID NOT NULL,
+    event_id TEXT NOT NULL,
+    content_id UUID NOT NULL,
+    action TEXT NOT NULL,
+    screen TEXT NOT NULL,
+    occurred_at TIMESTAMPTZ NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, event_id),
+    CHECK (char_length(event_id) BETWEEN 1 AND 128),
+    CHECK (action IN ('DETAIL_VIEW', 'WATCH_CLICK', 'NOT_INTERESTED')),
+    CHECK (screen IN ('HOME', 'SEARCH', 'CONTENT_DETAIL', 'RECOMMENDATION', 'DIRECT'))
+);
+
 ALTER TABLE catalog.preference_options ADD FOREIGN KEY (parent_option_id) REFERENCES catalog.preference_options(option_id) ON DELETE RESTRICT;
 ALTER TABLE catalog.content_external_ids ADD FOREIGN KEY (content_id, media_type) REFERENCES catalog.contents(content_id, media_type) ON DELETE RESTRICT;
 ALTER TABLE catalog.movie_details ADD FOREIGN KEY (content_id, media_type) REFERENCES catalog.contents(content_id, media_type) ON DELETE CASCADE;
@@ -748,6 +762,10 @@ CREATE TRIGGER touch_updated_at BEFORE UPDATE ON rag.content_search_documents FO
 CREATE TRIGGER touch_updated_at BEFORE UPDATE ON rag.content_embeddings FOR EACH ROW EXECUTE FUNCTION catalog.touch_updated_at();
 ALTER TABLE catalog.member_content_ratings ADD FOREIGN KEY (content_id) REFERENCES catalog.contents(content_id) ON DELETE CASCADE;
 CREATE INDEX member_content_ratings_content_id_idx ON catalog.member_content_ratings (content_id);
+ALTER TABLE catalog.member_preference_events ADD FOREIGN KEY (content_id) REFERENCES catalog.contents(content_id) ON DELETE CASCADE;
+CREATE UNIQUE INDEX member_preference_events_not_interested_idx ON catalog.member_preference_events (user_id, content_id) WHERE action = 'NOT_INTERESTED';
+CREATE INDEX member_preference_events_user_occurred_idx ON catalog.member_preference_events (user_id, occurred_at DESC);
+CREATE INDEX member_preference_events_content_idx ON catalog.member_preference_events (content_id);
 
 COMMIT;
 -- 이 파일은 구조만 생성. 실제 검색/활성화/최종화 함수와 권한은 Phase3에서 별도 구현/검증.

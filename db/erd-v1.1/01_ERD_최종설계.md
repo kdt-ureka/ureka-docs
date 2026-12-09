@@ -1,6 +1,6 @@
 # 오늘한편 통합 ERD — 설계 최종 제출본 v1.1
 
-2026-11-06 · 56개 테이블 / 451개 속성 / 같은 DB FK 55개
+2026-11-06 · 57개 테이블 / 458개 속성 / 같은 DB FK 56개
 
 > v1.1 = v1.0 + AI팀 v0.0.21(대표 영상 컬럼화, 합성 임베딩 문자열 미저장). v1.0은 설계 이력 v0.0.21(채팅 한도·검색 집계 등)과 같은 내용이었다.
 
@@ -1589,6 +1589,53 @@ CREATE INDEX member_content_ratings_content_id_idx ON catalog.member_content_rat
 
 - user_id → auth_db.auth.accounts.user_id (논리 참조, 물리 FK 없음)
 
+### catalog.member_preference_events — 회원별 클릭 취향 기록
+
+DB: `content_db` · [회원별 클릭 취향 DB 계약](회원별_클릭_취향_DB_계약.md)
+
+2026-12-09 (이슈 #120): ureka-content의 `V29__member_preference_events.sql`(kdt-ureka/ureka-content#71, 병합됨)이 만드는 표다. 회원이 작품 상세를 열거나(API-CONTENT-015) 보러 가기·관심 없음을 누른 기록(INT-CONTENT-004)을 모으고, 채팅 추천용 클릭 취향 요약(INT-CONTENT-005)을 만든다. 무게는 저장하지 않고 요약을 만들 때 [API 계약](../../api/회원별_클릭_취향_계약.md)의 표로 정한다.
+
+| 속성 | 자료형 | NULL | 기본값/생성 | 의미 |
+|---|---|---|---|---|
+| user_id | UUID | N | 명시 입력 | 회원 JWT sub 및 INT-USER-001 MEMBER subjectId |
+| event_id | TEXT | N | 명시 입력 | 상세 보기는 content가 만든 UUID 문자열, 보러 가기는 chat의 `idempotency_id`, 관심 없음은 chat이 저장 성공마다 발급한 UUID. 1~128자 |
+| content_id | UUID | N | 명시 입력 | 행동한 작품 ID |
+| action | TEXT | N | 명시 입력 | DETAIL_VIEW / WATCH_CLICK / NOT_INTERESTED |
+| screen | TEXT | N | 명시 입력 | HOME / SEARCH / CONTENT_DETAIL / RECOMMENDATION / DIRECT |
+| occurred_at | TIMESTAMPTZ | N | 명시 입력 | 행동 시각. 관심 없음은 같은 작품의 알림 가운데 가장 최신 시각 |
+| created_at | TIMESTAMPTZ | N | CURRENT_TIMESTAMP | 저장 시각 |
+
+**키·제약**
+
+```sql
+PRIMARY KEY (user_id, event_id)
+FOREIGN KEY (content_id) REFERENCES catalog.contents(content_id) ON DELETE CASCADE
+CHECK (char_length(event_id) BETWEEN 1 AND 128)
+CHECK (action IN ('DETAIL_VIEW', 'WATCH_CLICK', 'NOT_INTERESTED'))
+CHECK (screen IN ('HOME', 'SEARCH', 'CONTENT_DETAIL', 'RECOMMENDATION', 'DIRECT'))
+```
+
+**추가 인덱스**
+
+```sql
+CREATE UNIQUE INDEX member_preference_events_not_interested_idx ON catalog.member_preference_events (user_id, content_id) WHERE action = 'NOT_INTERESTED';
+CREATE INDEX member_preference_events_user_occurred_idx ON catalog.member_preference_events (user_id, occurred_at DESC);
+CREATE INDEX member_preference_events_content_idx ON catalog.member_preference_events (content_id);
+```
+
+첫 인덱스는 관심 없음을 회원·작품마다 한 줄로 둔다. 둘째는 요약과 정리에서 회원의 기록을 시각 순서로 읽는다. 셋째는 작품 영구 삭제 시 연쇄 삭제할 행을 찾는다.
+
+**처리·삭제/시행 규칙**
+
+- 같은 회원의 쓰기(상세 보기, 알림)와 정리, 탈퇴 정리는 별점과 같은 회원 잠금으로 순서를 지킨다. 관심 없음이 새로 오면 같은 작품의 보러 가기 줄을 지운 뒤 관심 없음 한 줄을 저장하고, 두 단계를 한 트랜잭션에서 처리한다. 관심 없음이 이미 있는 작품의 보러 가기는 저장하지 않는다.
+- 매일 한 번 정리한다. occurred_at이 3개월보다 오래된 줄을 지우고, 회원당 200줄을 넘으면 오래된 줄부터 지운다. 최근 클릭 30편에 해당하는 작품의 줄과 관심 없음 줄은 상한 정리에서 지우지 않는다.
+- 작품 영구 삭제 시 기록이 함께 삭제된다. 회원 탈퇴(MEMBER) 시 그 회원의 줄을 모두 지우고, 차단 이후의 쓰기로 줄이 다시 생기지 않게 한다. GUEST 정리는 이 표를 지우지 않는다.
+- 이 표는 content만 읽고 쓴다. chat과 recommend는 INT-CONTENT-005의 요약만 받고 저장하지 않는다.
+
+**다른 서비스 논리 참조**
+
+- user_id → auth_db.auth.accounts.user_id (논리 참조, 물리 FK 없음)
+
 ### catalog.content_external_ids — 공통 작품과 외부 원천 식별자 연결
 
 DB: `content_db` · 설계 기준선 전체 속성
@@ -2060,7 +2107,7 @@ DB: `content_db` · 설계 기준선 전체 속성
 
 2026-11-22 (이슈 #93): ureka-content의 `V19__search_contents_v2.sql`(PR #49, main `9d9c1cc`)이 이 표를 고쳤다. 아래 내용은 V19를 적용한 뒤의 정의다. 바뀐 곳은 취향 가중치 컬럼 3개 추가, `vote_count_cap`의 NULL 허용, `cosine_transform`의 허용 값 추가, 식마다 쓰는 컬럼의 조합을 강제하는 CHECK 추가, 활성 정책 인덱스의 교체다. 이 표는 content의 검색 함수만 읽는다. 검색 함수가 받는 `policy_version` 문자열과 함수의 입력·반환은 바뀌지 않았다.
 
-2026-12-09 (이슈 #164): ureka-content의 `V28__search_contents_v3.sql`(kdt-ureka/ureka-content#67, 병합 전)이 이 표를 다시 고친다. 아래 내용은 V28을 적용한 뒤의 정의다. 바뀐 곳은 `cosine_transform`의 허용 값 `minmax_pool_v3` 추가, 검색 함수 v3이 쓰는 컬럼 6개 추가, 식마다 쓰는 컬럼의 조합 CHECK에 v3 갈래 추가, `rag-rerank-v3` 행 추가다. v1·v2 행의 값과 뜻, 활성 정책 인덱스는 그대로다.
+2026-12-09 (이슈 #164): ureka-content의 `V28__search_contents_v3.sql`(kdt-ureka/ureka-content#67, PR kdt-ureka/ureka-content#68로 2026-12-09 병합)이 이 표를 다시 고친다. 아래 내용은 V28을 적용한 뒤의 정의다. 바뀐 곳은 `cosine_transform`의 허용 값 `minmax_pool_v3` 추가, 검색 함수 v3이 쓰는 컬럼 6개 추가, 식마다 쓰는 컬럼의 조합 CHECK에 v3 갈래 추가, `rag-rerank-v3` 행 추가다. v1·v2 행의 값과 뜻, 활성 정책 인덱스는 그대로다.
 
 `cosine_transform`은 그 정책이 어느 식을 쓰는지 구분하는 값이다. `shift_scale_v1`은 검색 함수 v1(`rag.search_contents_v1`)의 식이고, `minmax_pool_v1`은 검색 함수 v2(`rag.search_contents_v2`)의 식이고, `minmax_pool_v3`은 검색 함수 v3(`rag.search_contents_v3`)의 식이다. v3의 정규화는 v2와 같고, 취향 항에 클릭 취향과 국가가 들어간다. 식의 정의는 [v1 정의서](02_검색함수_인터페이스_정의서.md), [v2 정의서](17_검색함수_v2_인터페이스_정의서.md) 4절, [v3 정의서](18_검색함수_v3_인터페이스_정의서.md) 4절에 있다.
 
@@ -2152,13 +2199,13 @@ CREATE UNIQUE INDEX rag_one_active_policy_per_formula_uq ON rag.rerank_policies 
 - 시험 정책으로 활성 표시를 옮기는 일은 시험용(로컬) DB에서만 하고, 끝나면 `rag-rerank-v3`을 다시 활성으로 둔다. 서비스가 쓰는 DB(dev, prod)에서는 옮기지 않는다. 서비스가 v3을 쓰는 환경에서 옮기면 서비스가 보내는 `rag-rerank-v3` 요청이 거절되어 추천이 멈추기 때문이다. 서비스와 평가 도구의 DB 계정은 함수 실행 권한만 있어서 정책 표를 고칠 수 없으므로, 옮기는 일은 시험하는 사람이 그 DB에서 직접 SQL로 한다 (2026-12-09, PR #165 리뷰에서 recommend 담당 제안).
 - 검색 함수는 자기 식의 정책만 받는다. v1 함수는 `cosine_transform = 'shift_scale_v1'`인 활성 정책만, v2 함수는 `cosine_transform = 'minmax_pool_v1'`인 활성 정책만, v3 함수는 `cosine_transform = 'minmax_pool_v3'`인 활성 정책만 받는다. 다른 식의 정책 이름을 넣으면(예: v2 함수에 `rag-rerank-v3`, v3 함수에 `rag-rerank-v2`) `POLICY_VERSION_UNAVAILABLE`로 거절한다. v1 함수의 이 확인은 ureka-content `V20__search_contents_v1_policy_formula_check.sql`이 더했다. V20 전에는 v1 함수가 v2의 정책을 받아 `final_score`가 null인 정상 응답을 냈다. 올바른 정책 이름(`rag-rerank-v1`)을 쓰는 v1 호출의 입력, 반환, 점수는 V20 전후가 같다.
 - 구현과 검증의 상태 (2026-11-22): V19와 V20은 ureka-content main에 병합되었고, ureka-content의 시험(전용 DB에 전체 마이그레이션을 적용하는 방식)으로 확인했다. 서버의 DB에 V19·V20이 적용되었는지는 이 문서를 고친 시점에 확인하지 못했다 (CN 담당의 후속 작업).
-- 구현과 검증의 상태 (2026-12-09): V28은 ureka-content 브랜치 `feat/67-search-contents-v3`에 있고 아직 병합 전이다. 그 브랜치의 시험으로 확인했고, 서버 DB 덤프(2026-11-27)를 복원한 측정 전용 DB에도 적용해 확인했다. 서버 DB에는 아직 적용하지 않았다.
+- 구현과 검증의 상태 (2026-12-09): V28은 PR kdt-ureka/ureka-content#68로 2026-12-09 병합되었다. 그 PR의 시험으로 확인했고, 서버 DB 덤프(2026-11-27)를 복원한 측정 전용 DB에도 적용해 확인했다. 서버 DB에는 아직 적용하지 않았다.
 
 ### rag.preference_base_rates — 클릭 취향의 기준 비율
 
 DB: `content_db` · [v3 정의서](18_검색함수_v3_인터페이스_정의서.md) 4.4절
 
-2026-12-09 (이슈 #164): ureka-content의 `V28__search_contents_v3.sql`(kdt-ureka/ureka-content#67, 병합 전)이 만드는 표다. 검색 함수 v3이 클릭 장르 점수와 클릭 국가 점수를 낼 때, 사용자의 클릭 비율과 견주는 기준 비율을 저장한다. 기준 비율은 `content_count ÷ total_count`다. 요청마다 세지 않고 세어 둔 값을 쓴다 (#153 결정 5).
+2026-12-09 (이슈 #164): ureka-content의 `V28__search_contents_v3.sql`(kdt-ureka/ureka-content#67, PR kdt-ureka/ureka-content#68로 2026-12-09 병합)이 만드는 표다. 검색 함수 v3이 클릭 장르 점수와 클릭 국가 점수를 낼 때, 사용자의 클릭 비율과 견주는 기준 비율을 저장한다. 기준 비율은 `content_count ÷ total_count`다. 요청마다 세지 않고 세어 둔 값을 쓴다 (#153 결정 5).
 
 | 속성 | 자료형 | NULL | 기본값/생성 | 의미 |
 |---|---|---|---|---|
@@ -2194,7 +2241,7 @@ CHECK (content_count >= 1 AND content_count <= total_count)
 - 표가 비어 있으면 검색 함수 v3은 `POLICY_VERSION_UNAVAILABLE`로 거절한다. 장르와 국가가 붙은 검색 가능한 작품이 하나도 없는 DB에서는 다시 세어도 표가 비고, v3을 쓸 수 없다.
 - 권한: 세 함수 모두 PUBLIC 실행 권한을 회수한다. 검색 함수의 소유 역할(`<db>_rag_search_definer`)은 이 표의 SELECT와 `rag.preference_genre_key`의 EXECUTE만 가지고, 쓰기 권한은 없다. 호출 역할(`<db>_recommend_search`)은 `rag.search_contents_v3`의 EXECUTE만 가지고, 이 표와 두 보조 함수에는 권한이 없다. `rag.refresh_preference_base_rates`는 호출자 권한(SECURITY INVOKER)으로 실행하고 `search_path`를 `pg_catalog, pg_temp`로 고정한다. 이 함수와 `rag.preference_genre_key`, 이 표의 소유자는 마이그레이션을 실행한 계정이고, 검색 함수의 소유 역할에 넘기지 않는다. 그래서 다시 세는 함수는 표의 소유자만 부를 수 있다. 적재 계정에 실행 권한을 줄지는 적재 연동 때 정한다.
 - 이 표는 content의 검색 함수 v3만 읽는다.
-- 구현과 검증의 상태 (2026-12-09): V28은 ureka-content 브랜치 `feat/67-search-contents-v3`에 있고 아직 병합 전이다. 서버 DB 덤프(2026-11-27, 검색 가능한 작품 29,940편)를 복원한 측정 전용 DB에서 다시 센 국가별 작품 수는 US 8,814편, KR 8,116편, JP 4,036편이다. v3 정의서 4.5절의 국가별 작품 수(recommend 담당이 같은 덤프로 센 값)와 같다.
+- 구현과 검증의 상태 (2026-12-09): V28은 PR kdt-ureka/ureka-content#68로 2026-12-09 병합되었다. 서버 DB에는 아직 적용하지 않았다. 서버 DB 덤프(2026-11-27, 검색 가능한 작품 29,940편)를 복원한 측정 전용 DB에서 다시 센 국가별 작품 수는 US 8,814편, KR 8,116편, JP 4,036편이다. v3 정의서 4.5절의 국가별 작품 수(recommend 담당이 같은 덤프로 센 값)와 같다.
 
 ### rag.content_search_documents — 콘텐츠 검색문서 버전
 
