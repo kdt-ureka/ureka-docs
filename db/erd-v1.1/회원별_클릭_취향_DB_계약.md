@@ -1,6 +1,8 @@
-# 회원별 클릭 취향 DB 계약 (구현 전 계약)
+# 회원별 클릭 취향 DB 계약
 
 [API 계약](../../api/회원별_클릭_취향_계약.md)의 기록·요약에 적용한다. DB 간 직접 조회나 FK를 사용하지 않는다. 결정 경과는 ureka-docs#120, #152를 따른다.
+
+구현 상태 (2026-12-09): content_db의 표는 ureka-content `V29__member_preference_events.sql`로 만들었다(kdt-ureka/ureka-content#71). 통합 ERD의 [`catalog.member_preference_events`](01_ERD_최종설계.md) 절에도 같은 정의가 있다. chat_db는 바뀌는 표가 없다.
 
 ## content_db
 

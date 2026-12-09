@@ -6,7 +6,7 @@
   "counts": {
     "auth_db": 9,
     "chat_db": 15,
-    "content_db": 26,
+    "content_db": 27,
     "ops_db": 6
   },
   "tables": [
@@ -3500,6 +3500,93 @@
       "review_status": "DB 계약 반영"
     },
     {
+      "name": "catalog.member_preference_events",
+      "title": "회원별 클릭 취향 기록",
+      "fields": [
+        {
+          "name": "user_id",
+          "type": "UUID",
+          "required": "필수",
+          "default": "명시 입력",
+          "description": "회원 JWT sub 및 INT-USER-001 MEMBER subjectId",
+          "origin": "회원별 클릭 취향 DB 계약"
+        },
+        {
+          "name": "event_id",
+          "type": "TEXT",
+          "required": "필수",
+          "default": "명시 입력",
+          "description": "상세 보기는 content가 만든 UUID 문자열, 보러 가기는 chat의 `idempotency_id`, 관심 없음은 chat이 저장 성공마다 발급한 UUID. 1~128자",
+          "origin": "회원별 클릭 취향 DB 계약"
+        },
+        {
+          "name": "content_id",
+          "type": "UUID",
+          "required": "필수",
+          "default": "명시 입력",
+          "description": "행동한 작품 ID",
+          "origin": "회원별 클릭 취향 DB 계약"
+        },
+        {
+          "name": "action",
+          "type": "TEXT",
+          "required": "필수",
+          "default": "명시 입력",
+          "description": "DETAIL_VIEW / WATCH_CLICK / NOT_INTERESTED",
+          "origin": "회원별 클릭 취향 DB 계약"
+        },
+        {
+          "name": "screen",
+          "type": "TEXT",
+          "required": "필수",
+          "default": "명시 입력",
+          "description": "HOME / SEARCH / CONTENT_DETAIL / RECOMMENDATION / DIRECT",
+          "origin": "회원별 클릭 취향 DB 계약"
+        },
+        {
+          "name": "occurred_at",
+          "type": "TIMESTAMPTZ",
+          "required": "필수",
+          "default": "명시 입력",
+          "description": "행동 시각. 관심 없음은 같은 작품의 알림 가운데 가장 최신 시각",
+          "origin": "회원별 클릭 취향 DB 계약"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMPTZ",
+          "required": "필수",
+          "default": "CURRENT_TIMESTAMP",
+          "description": "저장 시각",
+          "origin": "회원별 클릭 취향 DB 계약"
+        }
+      ],
+      "constraints": [
+        "PRIMARY KEY (user_id, event_id)",
+        "FOREIGN KEY (content_id) REFERENCES catalog.contents(content_id) ON DELETE CASCADE",
+        "CHECK (char_length(event_id) BETWEEN 1 AND 128)",
+        "CHECK (action IN ('DETAIL_VIEW', 'WATCH_CLICK', 'NOT_INTERESTED'))",
+        "CHECK (screen IN ('HOME', 'SEARCH', 'CONTENT_DETAIL', 'RECOMMENDATION', 'DIRECT'))"
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX member_preference_events_not_interested_idx ON catalog.member_preference_events (user_id, content_id) WHERE action = 'NOT_INTERESTED';",
+        "CREATE INDEX member_preference_events_user_occurred_idx ON catalog.member_preference_events (user_id, occurred_at DESC);",
+        "CREATE INDEX member_preference_events_content_idx ON catalog.member_preference_events (content_id);"
+      ],
+      "rules": [
+        "같은 회원의 쓰기(상세 보기, 알림)와 정리, 탈퇴 정리는 별점과 같은 회원 잠금으로 순서를 지킨다. 관심 없음이 새로 오면 같은 작품의 보러 가기 줄을 지운 뒤 관심 없음 한 줄을 저장하고, 두 단계를 한 트랜잭션에서 처리한다. 관심 없음이 이미 있는 작품의 보러 가기는 저장하지 않는다.",
+        "매일 한 번 정리한다. occurred_at이 3개월보다 오래된 줄을 지우고, 회원당 200줄을 넘으면 오래된 줄부터 지운다. 최근 클릭 30편에 해당하는 작품의 줄과 관심 없음 줄은 상한 정리에서 지우지 않는다.",
+        "작품 영구 삭제 시 기록이 함께 삭제된다. 회원 탈퇴(MEMBER) 시 그 회원의 줄을 모두 지우고, 차단 이후의 쓰기로 줄이 다시 생기지 않게 한다. GUEST 정리는 이 표를 지우지 않는다.",
+        "이 표는 content만 읽고 쓴다. chat과 recommend는 INT-CONTENT-005의 요약만 받고 저장하지 않는다."
+      ],
+      "logical": [
+        "user_id → auth_db.auth.accounts.user_id (논리 참조, 물리 FK 없음)"
+      ],
+      "database": "content_db",
+      "coverage": "회원별 클릭 취향 DB 계약 전체 속성",
+      "evidence": "회원별_클릭_취향_DB_계약.md",
+      "review_status": "DB 계약 반영"
+    },
+    {
       "name": "catalog.content_external_ids",
       "title": "공통 작품과 외부 원천 식별자 연결",
       "fields": [
@@ -4454,7 +4541,7 @@
           "required": "선택",
           "default": "명시 입력",
           "description": "minmax_pool_v3에서만 쓴다. 취향 안에서 국가 항의 비율. rag-rerank-v3은 0.3000",
-          "origin": "ureka-content V28 (검색 함수 v3, 병합 전)"
+          "origin": "ureka-content V28 (검색 함수 v3)"
         },
         {
           "name": "click_boost_cap",
@@ -4462,7 +4549,7 @@
           "required": "선택",
           "default": "명시 입력",
           "description": "minmax_pool_v3에서만 쓴다. 클릭 점수의 상한 배율(v3 정의서 4.2절). 1보다 크다. rag-rerank-v3은 3.0000",
-          "origin": "ureka-content V28 (검색 함수 v3, 병합 전)"
+          "origin": "ureka-content V28 (검색 함수 v3)"
         },
         {
           "name": "click_min_count",
@@ -4470,7 +4557,7 @@
           "required": "선택",
           "default": "명시 입력",
           "description": "minmax_pool_v3에서만 쓴다. 클릭 점수를 주는 최소 편수(4.2절). rag-rerank-v3은 2",
-          "origin": "ureka-content V28 (검색 함수 v3, 병합 전)"
+          "origin": "ureka-content V28 (검색 함수 v3)"
         },
         {
           "name": "click_share_basis",
@@ -4478,7 +4565,7 @@
           "required": "선택",
           "default": "명시 입력",
           "description": "minmax_pool_v3에서만 쓴다. 클릭 점수의 비중 기준(4.2절). rag-rerank-v3은 0.3000",
-          "origin": "ureka-content V28 (검색 함수 v3, 병합 전)"
+          "origin": "ureka-content V28 (검색 함수 v3)"
         },
         {
           "name": "click_trust_cap",
@@ -4486,7 +4573,7 @@
           "required": "선택",
           "default": "명시 입력",
           "description": "minmax_pool_v3에서만 쓴다. 온보딩 값이 있는 항목의 신뢰도 상한(4.3절). rag-rerank-v3은 0.5000",
-          "origin": "ureka-content V28 (검색 함수 v3, 병합 전)"
+          "origin": "ureka-content V28 (검색 함수 v3)"
         },
         {
           "name": "click_trust_basis",
@@ -4494,7 +4581,7 @@
           "required": "선택",
           "default": "명시 입력",
           "description": "minmax_pool_v3에서만 쓴다. 신뢰도가 1이 되는 누른 작품 수(4.3절의 신뢰도 기준 편수). rag-rerank-v3은 5",
-          "origin": "ureka-content V28 (검색 함수 v3, 병합 전)"
+          "origin": "ureka-content V28 (검색 함수 v3)"
         },
         {
           "name": "is_active",
@@ -4558,7 +4645,7 @@
           "required": "필수",
           "default": "명시 입력",
           "description": "genre 또는 country",
-          "origin": "ureka-content V28 (검색 함수 v3, 병합 전)"
+          "origin": "ureka-content V28 (검색 함수 v3)"
         },
         {
           "name": "key",
@@ -4566,7 +4653,7 @@
           "required": "필수",
           "default": "명시 입력",
           "description": "장르는 rag.preference_genre_key의 값(번호를 문자로), 국가는 국가 코드",
-          "origin": "ureka-content V28 (검색 함수 v3, 병합 전)"
+          "origin": "ureka-content V28 (검색 함수 v3)"
         },
         {
           "name": "content_count",
@@ -4574,7 +4661,7 @@
           "required": "필수",
           "default": "명시 입력",
           "description": "그 장르(국가)가 붙은 검색 가능한 작품 수",
-          "origin": "ureka-content V28 (검색 함수 v3, 병합 전)"
+          "origin": "ureka-content V28 (검색 함수 v3)"
         },
         {
           "name": "total_count",
@@ -4582,7 +4669,7 @@
           "required": "필수",
           "default": "명시 입력",
           "description": "검색 가능한 작품 전체 수",
-          "origin": "ureka-content V28 (검색 함수 v3, 병합 전)"
+          "origin": "ureka-content V28 (검색 함수 v3)"
         },
         {
           "name": "counted_at",
@@ -4590,7 +4677,7 @@
           "required": "필수",
           "default": "명시 입력",
           "description": "센 시각",
-          "origin": "ureka-content V28 (검색 함수 v3, 병합 전)"
+          "origin": "ureka-content V28 (검색 함수 v3)"
         }
       ],
       "constraints": [
@@ -4610,7 +4697,7 @@
       "database": "content_db",
       "coverage": "검색 함수 v3 정의서 4.4절 전체 속성",
       "evidence": "18_검색함수_v3_인터페이스_정의서.md 4.4절, ureka-content V28",
-      "review_status": "DB 계약 반영; ureka-content PR 병합 전"
+      "review_status": "DB 계약 반영; ureka-content PR #68 병합"
     },
     {
       "name": "rag.content_search_documents",
@@ -5742,6 +5829,16 @@
     },
     {
       "child": "catalog.member_content_ratings",
+      "child_columns": [
+        "content_id"
+      ],
+      "parent": "catalog.contents",
+      "parent_columns": [
+        "content_id"
+      ]
+    },
+    {
+      "child": "catalog.member_preference_events",
       "child_columns": [
         "content_id"
       ],

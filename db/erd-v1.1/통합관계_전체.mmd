@@ -34,6 +34,7 @@ catalog__search_daily_counts["catalog.search_daily_counts"]
 catalog__subject_cleanup_receipts["catalog.subject_cleanup_receipts"]
 catalog__contents["catalog.contents"]
 catalog__member_content_ratings["catalog.member_content_ratings"]
+catalog__member_preference_events["catalog.member_preference_events"]
 catalog__content_external_ids["catalog.content_external_ids"]
 catalog__collections["catalog.collections"]
 catalog__movie_details["catalog.movie_details"]
@@ -97,6 +98,7 @@ ops__incidents -->|"FK"| ops__incident_features
 ops__incidents -->|"FK"| ops__incident_timeline
 catalog__contents -->|"FK"| catalog__content_external_ids
 catalog__contents -->|"FK CASCADE"| catalog__member_content_ratings
+catalog__contents -->|"FK CASCADE"| catalog__member_preference_events
 catalog__contents -->|"FK"| catalog__movie_details
 catalog__collections -->|"FK"| catalog__movie_details
 catalog__contents -->|"FK"| catalog__tv_series_details
@@ -123,3 +125,4 @@ catalog__contents -. "content UUID 논리 참조" .-> chat__recommendation_items
 catalog__ott_providers -. "OTT UUID 논리 참조" .-> chat__user_ott_providers
 catalog__contents -. "content UUID 논리 참조" .-> chat__recommendation_watch_clicks
 auth__accounts -. "회원 UUID 논리 참조" .-> catalog__member_content_ratings
+auth__accounts -. "회원 UUID 논리 참조" .-> catalog__member_preference_events
