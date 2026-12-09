@@ -4539,7 +4539,8 @@
         "완성된 재정렬 수식·품질 회귀는 AI팀이 실제 검색 SQL에서 제공. 설계 완료를 검색 구현 완료로 표시하지 않음.",
         "활성 정책은 식(cosine_transform)마다 하나다. recommend가 전환하는 동안 rag-rerank-v1, rag-rerank-v2, rag-rerank-v3이 동시에 활성이다 (ureka-content V19, V28).",
         "검색 함수는 자기 식의 정책만 받는다. v1 함수는 shift_scale_v1, v2 함수는 minmax_pool_v1, v3 함수는 minmax_pool_v3의 활성 정책만 받고, 다른 식의 정책은 POLICY_VERSION_UNAVAILABLE로 거절한다 (v1 함수의 확인은 ureka-content V20).",
-        "값을 바꾼 정책은 새 이름의 행으로 추가한다. #154처럼 같은 식의 정책 여러 개(예: rag-rerank-v3.1)를 시험할 때는 행을 비활성으로 넣어 두고, 시험할 정책으로 활성 표시를 옮겨 가며 돌린다."
+        "값을 바꾼 정책은 새 이름의 행으로 추가한다. #154처럼 같은 식의 정책 여러 개(예: rag-rerank-v3.1)를 시험할 때는 행을 비활성으로 넣어 두고, 시험할 정책으로 활성 표시를 옮겨 가며 돌린다. 검색 함수는 꺼진 정책 이름을 POLICY_VERSION_UNAVAILABLE로 거절한다.",
+        "시험 정책으로 활성 표시를 옮기는 일은 시험용(로컬) DB에서만 하고, 끝나면 rag-rerank-v3을 다시 활성으로 둔다. 서비스가 쓰는 DB(dev, prod)에서는 옮기지 않는다. 서비스가 v3을 쓰는 환경에서 옮기면 rag-rerank-v3 요청이 거절되어 추천이 멈추기 때문이다."
       ],
       "logical": [],
       "database": "content_db",

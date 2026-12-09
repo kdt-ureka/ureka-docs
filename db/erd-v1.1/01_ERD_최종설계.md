@@ -2148,7 +2148,8 @@ CREATE UNIQUE INDEX rag_one_active_policy_per_formula_uq ON rag.rerank_policies 
 - 정책 행은 새 버전 추가로 관리. 버전 없는 상수 SQL에 가중치를 중복 관리하지 않음.
 - 완성된 재정렬 수식·품질 회귀는 AI팀이 실제 검색 SQL에서 제공. 설계 완료를 검색 구현 완료로 표시하지 않음.
 - 활성 정책은 식(`cosine_transform`)마다 하나다. recommend가 전환하는 동안 v1, v2, v3 함수가 함께 호출될 수 있으므로 `rag-rerank-v1`, `rag-rerank-v2`, `rag-rerank-v3`이 동시에 활성이다.
-- 값을 바꾼 정책은 새 이름의 행으로 추가하고 기존 행은 고치지 않는다. #154처럼 같은 식의 정책 여러 개(예: `rag-rerank-v3.1`)를 시험할 때는 행을 비활성으로 넣어 두고, 시험할 정책으로 활성 표시를 옮겨 가며 돌린다. 같은 식의 정책 두 개를 동시에 활성으로 둘 수는 없다.
+- 값을 바꾼 정책은 새 이름의 행으로 추가하고 기존 행은 고치지 않는다. #154처럼 같은 식의 정책 여러 개(예: `rag-rerank-v3.1`)를 시험할 때는 행을 비활성으로 넣어 두고, 시험할 정책으로 활성 표시를 옮겨 가며 돌린다. 같은 식의 정책 두 개를 동시에 활성으로 둘 수는 없다. 검색 함수는 꺼진 정책 이름을 `POLICY_VERSION_UNAVAILABLE`로 거절하므로, 시험 중에 활성 정책이 바뀌어도 결과가 조용히 섞이지 않고 오류로 드러난다.
+- 시험 정책으로 활성 표시를 옮기는 일은 시험용(로컬) DB에서만 하고, 끝나면 `rag-rerank-v3`을 다시 활성으로 둔다. 서비스가 쓰는 DB(dev, prod)에서는 옮기지 않는다. 서비스가 v3을 쓰는 환경에서 옮기면 서비스가 보내는 `rag-rerank-v3` 요청이 거절되어 추천이 멈추기 때문이다. 서비스와 평가 도구의 DB 계정은 함수 실행 권한만 있어서 정책 표를 고칠 수 없으므로, 옮기는 일은 시험하는 사람이 그 DB에서 직접 SQL로 한다 (2026-12-09, PR #165 리뷰에서 recommend 담당 제안).
 - 검색 함수는 자기 식의 정책만 받는다. v1 함수는 `cosine_transform = 'shift_scale_v1'`인 활성 정책만, v2 함수는 `cosine_transform = 'minmax_pool_v1'`인 활성 정책만, v3 함수는 `cosine_transform = 'minmax_pool_v3'`인 활성 정책만 받는다. 다른 식의 정책 이름을 넣으면(예: v2 함수에 `rag-rerank-v3`, v3 함수에 `rag-rerank-v2`) `POLICY_VERSION_UNAVAILABLE`로 거절한다. v1 함수의 이 확인은 ureka-content `V20__search_contents_v1_policy_formula_check.sql`이 더했다. V20 전에는 v1 함수가 v2의 정책을 받아 `final_score`가 null인 정상 응답을 냈다. 올바른 정책 이름(`rag-rerank-v1`)을 쓰는 v1 호출의 입력, 반환, 점수는 V20 전후가 같다.
 - 구현과 검증의 상태 (2026-11-22): V19와 V20은 ureka-content main에 병합되었고, ureka-content의 시험(전용 DB에 전체 마이그레이션을 적용하는 방식)으로 확인했다. 서버의 DB에 V19·V20이 적용되었는지는 이 문서를 고친 시점에 확인하지 못했다 (CN 담당의 후속 작업).
 - 구현과 검증의 상태 (2026-12-09): V28은 ureka-content 브랜치 `feat/67-search-contents-v3`에 있고 아직 병합 전이다. 그 브랜치의 시험으로 확인했고, 서버 DB 덤프(2026-11-27)를 복원한 측정 전용 DB에도 적용해 확인했다. 서버 DB에는 아직 적용하지 않았다.
