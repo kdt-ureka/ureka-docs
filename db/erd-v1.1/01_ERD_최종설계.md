@@ -1,6 +1,6 @@
 # 오늘한편 통합 ERD — 설계 최종 제출본 v1.1
 
-2026-11-06 · 56개 테이블 / 451개 속성 / 같은 DB FK 55개
+2026-11-06 · 55개 테이블 / 440개 속성 / 같은 DB FK 55개
 
 > v1.1 = v1.0 + AI팀 v0.0.21(대표 영상 컬럼화, 합성 임베딩 문자열 미저장). v1.0은 설계 이력 v0.0.21(채팅 한도·검색 집계 등)과 같은 내용이었다.
 
@@ -2060,26 +2060,18 @@ DB: `content_db` · 설계 기준선 전체 속성
 
 2026-11-22 (이슈 #93): ureka-content의 `V19__search_contents_v2.sql`(PR #49, main `9d9c1cc`)이 이 표를 고쳤다. 아래 내용은 V19를 적용한 뒤의 정의다. 바뀐 곳은 취향 가중치 컬럼 3개 추가, `vote_count_cap`의 NULL 허용, `cosine_transform`의 허용 값 추가, 식마다 쓰는 컬럼의 조합을 강제하는 CHECK 추가, 활성 정책 인덱스의 교체다. 이 표는 content의 검색 함수만 읽는다. 검색 함수가 받는 `policy_version` 문자열과 함수의 입력·반환은 바뀌지 않았다.
 
-2026-12-09 (이슈 #164): ureka-content의 `V28__search_contents_v3.sql`(kdt-ureka/ureka-content#67, 병합 전)이 이 표를 다시 고친다. 아래 내용은 V28을 적용한 뒤의 정의다. 바뀐 곳은 `cosine_transform`의 허용 값 `minmax_pool_v3` 추가, 검색 함수 v3이 쓰는 컬럼 6개 추가, 식마다 쓰는 컬럼의 조합 CHECK에 v3 갈래 추가, `rag-rerank-v3` 행 추가다. v1·v2 행의 값과 뜻, 활성 정책 인덱스는 그대로다.
-
-`cosine_transform`은 그 정책이 어느 식을 쓰는지 구분하는 값이다. `shift_scale_v1`은 검색 함수 v1(`rag.search_contents_v1`)의 식이고, `minmax_pool_v1`은 검색 함수 v2(`rag.search_contents_v2`)의 식이고, `minmax_pool_v3`은 검색 함수 v3(`rag.search_contents_v3`)의 식이다. v3의 정규화는 v2와 같고, 취향 항에 클릭 취향과 국가가 들어간다. 식의 정의는 [v1 정의서](02_검색함수_인터페이스_정의서.md), [v2 정의서](17_검색함수_v2_인터페이스_정의서.md) 4절, [v3 정의서](18_검색함수_v3_인터페이스_정의서.md) 4절에 있다.
+`cosine_transform`은 그 정책이 어느 식을 쓰는지 구분하는 값이다. `shift_scale_v1`은 검색 함수 v1(`rag.search_contents_v1`)의 식이고, `minmax_pool_v1`은 검색 함수 v2(`rag.search_contents_v2`)의 식이다. 식의 정의는 [v1 정의서](02_검색함수_인터페이스_정의서.md)와 [v2 정의서](17_검색함수_v2_인터페이스_정의서.md) 4절에 있다.
 
 | 속성 | 자료형 | NULL | 기본값/생성 | 의미 |
 |---|---|---|---|---|
 | policy_version | TEXT | N | 명시 입력 |  |
-| cosine_transform | TEXT | N | 'shift_scale_v1' | 정책이 쓰는 식. `shift_scale_v1`은 v1의 식(1 - distance / 2), `minmax_pool_v1`은 v2의 식(후보 풀 안에서 최솟값·최댓값 정규화), `minmax_pool_v3`은 v3의 식(정규화는 v2와 같고, 취향 항에 클릭 취향과 국가를 넣음) |
-| semantic_weight | NUMERIC(5,4) | N | 명시 입력 | 의미 항의 가중치. rag-rerank-v1, rag-rerank-v2, rag-rerank-v3 모두 0.8500 |
-| quality_weight | NUMERIC(5,4) | N | 명시 입력 | `shift_scale_v1`에서는 평점·투표 수 항의 가중치, `minmax_pool_v1`과 `minmax_pool_v3`에서는 정규화 log(1 + vote_count) 항의 가중치. rag-rerank-v1, rag-rerank-v2, rag-rerank-v3 모두 0.1500 |
-| vote_count_cap | INTEGER | Y | 명시 입력 | `shift_scale_v1`에서만 쓴다. rag-rerank-v1은 10000. `minmax_pool_v1`과 `minmax_pool_v3`에서는 NULL |
-| preference_weight | NUMERIC(5,4) | Y | 명시 입력 | `minmax_pool_v1`과 `minmax_pool_v3`에서 쓴다. 취향 항의 가중치. rag-rerank-v2와 rag-rerank-v3은 0.2000 |
-| preference_genre_weight | NUMERIC(5,4) | Y | 명시 입력 | `minmax_pool_v1`과 `minmax_pool_v3`에서 쓴다. 취향 안에서 장르 항의 비율. rag-rerank-v2와 rag-rerank-v3은 0.7000 |
-| preference_era_weight | NUMERIC(5,4) | Y | 명시 입력 | `minmax_pool_v1`에서만 쓴다. 취향 안에서 시대 일치의 비율. rag-rerank-v2는 0.3000. `minmax_pool_v3`에서는 NULL(v3은 시대를 쓰지 않음) |
-| preference_country_weight | NUMERIC(5,4) | Y | 명시 입력 | `minmax_pool_v3`에서만 쓴다. 취향 안에서 국가 항의 비율. rag-rerank-v3은 0.3000 |
-| click_boost_cap | NUMERIC(6,4) | Y | 명시 입력 | `minmax_pool_v3`에서만 쓴다. 클릭 점수의 상한 배율(v3 정의서 4.2절). 1보다 크다. rag-rerank-v3은 3.0000 |
-| click_min_count | INTEGER | Y | 명시 입력 | `minmax_pool_v3`에서만 쓴다. 클릭 점수를 주는 최소 편수(4.2절). rag-rerank-v3은 2 |
-| click_share_basis | NUMERIC(5,4) | Y | 명시 입력 | `minmax_pool_v3`에서만 쓴다. 클릭 점수의 비중 기준(4.2절). rag-rerank-v3은 0.3000 |
-| click_trust_cap | NUMERIC(5,4) | Y | 명시 입력 | `minmax_pool_v3`에서만 쓴다. 온보딩 값이 있는 항목의 신뢰도 상한(4.3절). rag-rerank-v3은 0.5000 |
-| click_trust_basis | INTEGER | Y | 명시 입력 | `minmax_pool_v3`에서만 쓴다. 신뢰도가 1이 되는 누른 작품 수(4.3절의 신뢰도 기준 편수). rag-rerank-v3은 5 |
+| cosine_transform | TEXT | N | 'shift_scale_v1' | 정책이 쓰는 식. `shift_scale_v1`은 v1의 식(1 - distance / 2), `minmax_pool_v1`은 v2의 식(후보 풀 안에서 최솟값·최댓값 정규화) |
+| semantic_weight | NUMERIC(5,4) | N | 명시 입력 | 의미 항의 가중치. rag-rerank-v1과 rag-rerank-v2 모두 0.8500 |
+| quality_weight | NUMERIC(5,4) | N | 명시 입력 | `shift_scale_v1`에서는 평점·투표 수 항의 가중치, `minmax_pool_v1`에서는 정규화 log(1 + vote_count) 항의 가중치. rag-rerank-v1과 rag-rerank-v2 모두 0.1500 |
+| vote_count_cap | INTEGER | Y | 명시 입력 | `shift_scale_v1`에서만 쓴다. rag-rerank-v1은 10000. `minmax_pool_v1`에서는 NULL |
+| preference_weight | NUMERIC(5,4) | Y | 명시 입력 | `minmax_pool_v1`에서만 쓴다. 취향 항의 가중치. rag-rerank-v2는 0.2000 |
+| preference_genre_weight | NUMERIC(5,4) | Y | 명시 입력 | `minmax_pool_v1`에서만 쓴다. 취향 안에서 장르 일치의 비율. rag-rerank-v2는 0.7000 |
+| preference_era_weight | NUMERIC(5,4) | Y | 명시 입력 | `minmax_pool_v1`에서만 쓴다. 취향 안에서 시대 일치의 비율. rag-rerank-v2는 0.3000 |
 | is_active | BOOLEAN | N | false |  |
 | created_at | TIMESTAMPTZ | N | CURRENT_TIMESTAMP |  |
 | description | TEXT | Y | 명시 입력 |  |
@@ -2089,7 +2081,7 @@ DB: `content_db` · 설계 기준선 전체 속성
 ```sql
 PRIMARY KEY (policy_version)
 CHECK (char_length(btrim(policy_version)) > 0)
-CHECK (cosine_transform IN ('shift_scale_v1', 'minmax_pool_v1', 'minmax_pool_v3'))
+CHECK (cosine_transform IN ('shift_scale_v1', 'minmax_pool_v1'))
 CHECK (semantic_weight BETWEEN 0 AND 1 AND quality_weight BETWEEN 0 AND 1)
 CHECK (semantic_weight + quality_weight = 1.0000)
 CHECK (vote_count_cap > 0)
@@ -2098,33 +2090,15 @@ CHECK (description IS NULL OR char_length(btrim(description)) > 0)
 CHECK (
     (cosine_transform = 'shift_scale_v1'
         AND vote_count_cap IS NOT NULL
-        AND preference_weight IS NULL AND preference_genre_weight IS NULL AND preference_era_weight IS NULL
-        AND preference_country_weight IS NULL AND click_boost_cap IS NULL AND click_min_count IS NULL
-        AND click_share_basis IS NULL AND click_trust_cap IS NULL AND click_trust_basis IS NULL)
+        AND preference_weight IS NULL AND preference_genre_weight IS NULL AND preference_era_weight IS NULL)
     OR
     (cosine_transform = 'minmax_pool_v1'
         AND vote_count_cap IS NULL
         AND preference_weight IS NOT NULL AND preference_weight BETWEEN 0 AND 1
         AND preference_genre_weight IS NOT NULL AND preference_genre_weight BETWEEN 0 AND 1
-        AND preference_era_weight IS NOT NULL AND preference_era_weight BETWEEN 0 AND 1
-        AND preference_country_weight IS NULL AND click_boost_cap IS NULL AND click_min_count IS NULL
-        AND click_share_basis IS NULL AND click_trust_cap IS NULL AND click_trust_basis IS NULL)
-    OR
-    (cosine_transform = 'minmax_pool_v3'
-        AND vote_count_cap IS NULL
-        AND preference_weight IS NOT NULL AND preference_weight BETWEEN 0 AND 1
-        AND preference_genre_weight IS NOT NULL AND preference_genre_weight BETWEEN 0 AND 1
-        AND preference_era_weight IS NULL
-        AND preference_country_weight IS NOT NULL AND preference_country_weight BETWEEN 0 AND 1
-        AND click_boost_cap IS NOT NULL AND click_boost_cap > 1
-        AND click_min_count IS NOT NULL AND click_min_count >= 1
-        AND click_share_basis IS NOT NULL AND click_share_basis > 0 AND click_share_basis <= 1
-        AND click_trust_cap IS NOT NULL AND click_trust_cap BETWEEN 0 AND 1
-        AND click_trust_basis IS NOT NULL AND click_trust_basis >= 1)
+        AND preference_era_weight IS NOT NULL AND preference_era_weight BETWEEN 0 AND 1)
 )
 ```
-
-상한 배율이 1보다 커야 하는 것은 점수 식이 (배율 − 1) ÷ (상한 배율 − 1)이기 때문이다. 비중 기준이 0보다 커야 하는 것은 점수 식이 클릭 비율 ÷ 비중 기준이기 때문이다 (v3 정의서 4.2절).
 
 **추가 인덱스**
 
@@ -2133,67 +2107,20 @@ CHECK (
 CREATE UNIQUE INDEX rag_one_active_policy_per_formula_uq ON rag.rerank_policies (cosine_transform) WHERE is_active;
 ```
 
-**저장된 정책 행** (ureka-content V19, V28 기준)
+**저장된 정책 행** (ureka-content V19 기준)
 
 | policy_version | cosine_transform | semantic_weight | quality_weight | vote_count_cap | preference_weight | preference_genre_weight | preference_era_weight | is_active |
 |---|---|---|---|---|---|---|---|---|
 | rag-rerank-v1 | shift_scale_v1 | 0.8500 | 0.1500 | 10000 | NULL | NULL | NULL | true |
 | rag-rerank-v2 | minmax_pool_v1 | 0.8500 | 0.1500 | NULL | 0.2000 | 0.7000 | 0.3000 | true |
-| rag-rerank-v3 | minmax_pool_v3 | 0.8500 | 0.1500 | NULL | 0.2000 | 0.7000 | NULL | true |
-
-`rag-rerank-v3`의 v3 전용 컬럼은 `preference_country_weight` 0.3000, `click_boost_cap` 3.0000, `click_min_count` 2, `click_share_basis` 0.3000, `click_trust_cap` 0.5000, `click_trust_basis` 5다. v1·v2 행에서는 이 여섯 컬럼이 모두 NULL이다. v3의 값은 측정 없이 정한 출발값이며 #154에서 시험한다 (v3 정의서 4.4절).
 
 **처리·삭제/시행 규칙**
 
 - 정책 행은 새 버전 추가로 관리. 버전 없는 상수 SQL에 가중치를 중복 관리하지 않음.
 - 완성된 재정렬 수식·품질 회귀는 AI팀이 실제 검색 SQL에서 제공. 설계 완료를 검색 구현 완료로 표시하지 않음.
-- 활성 정책은 식(`cosine_transform`)마다 하나다. recommend가 전환하는 동안 v1, v2, v3 함수가 함께 호출될 수 있으므로 `rag-rerank-v1`, `rag-rerank-v2`, `rag-rerank-v3`이 동시에 활성이다.
-- 값을 바꾼 정책은 새 이름의 행으로 추가하고 기존 행은 고치지 않는다. #154처럼 같은 식의 정책 여러 개(예: `rag-rerank-v3.1`)를 시험할 때는 행을 비활성으로 넣어 두고, 시험할 정책으로 활성 표시를 옮겨 가며 돌린다. 같은 식의 정책 두 개를 동시에 활성으로 둘 수는 없다.
-- 검색 함수는 자기 식의 정책만 받는다. v1 함수는 `cosine_transform = 'shift_scale_v1'`인 활성 정책만, v2 함수는 `cosine_transform = 'minmax_pool_v1'`인 활성 정책만, v3 함수는 `cosine_transform = 'minmax_pool_v3'`인 활성 정책만 받는다. 다른 식의 정책 이름을 넣으면(예: v2 함수에 `rag-rerank-v3`, v3 함수에 `rag-rerank-v2`) `POLICY_VERSION_UNAVAILABLE`로 거절한다. v1 함수의 이 확인은 ureka-content `V20__search_contents_v1_policy_formula_check.sql`이 더했다. V20 전에는 v1 함수가 v2의 정책을 받아 `final_score`가 null인 정상 응답을 냈다. 올바른 정책 이름(`rag-rerank-v1`)을 쓰는 v1 호출의 입력, 반환, 점수는 V20 전후가 같다.
+- 활성 정책은 식(`cosine_transform`)마다 하나다. recommend가 v2로 전환하기 전까지 v1 함수와 v2 함수가 함께 호출되므로 `rag-rerank-v1`과 `rag-rerank-v2`가 동시에 활성이다.
+- 검색 함수는 자기 식의 정책만 받는다. v1 함수는 `cosine_transform = 'shift_scale_v1'`인 활성 정책만, v2 함수는 `cosine_transform = 'minmax_pool_v1'`인 활성 정책만 받는다. v1 함수에 `policy_version = rag-rerank-v2`를 넣거나 v2 함수에 `rag-rerank-v1`을 넣으면 `POLICY_VERSION_UNAVAILABLE`로 거절한다. v1 함수의 이 확인은 ureka-content `V20__search_contents_v1_policy_formula_check.sql`이 더했다. V20 전에는 v1 함수가 v2의 정책을 받아 `final_score`가 null인 정상 응답을 냈다. 올바른 정책 이름(`rag-rerank-v1`)을 쓰는 v1 호출의 입력, 반환, 점수는 V20 전후가 같다.
 - 구현과 검증의 상태 (2026-11-22): V19와 V20은 ureka-content main에 병합되었고, ureka-content의 시험(전용 DB에 전체 마이그레이션을 적용하는 방식)으로 확인했다. 서버의 DB에 V19·V20이 적용되었는지는 이 문서를 고친 시점에 확인하지 못했다 (CN 담당의 후속 작업).
-- 구현과 검증의 상태 (2026-12-09): V28은 ureka-content 브랜치 `feat/67-search-contents-v3`에 있고 아직 병합 전이다. 그 브랜치의 시험으로 확인했고, 서버 DB 덤프(2026-11-27)를 복원한 측정 전용 DB에도 적용해 확인했다. 서버 DB에는 아직 적용하지 않았다.
-
-### rag.preference_base_rates — 클릭 취향의 기준 비율
-
-DB: `content_db` · [v3 정의서](18_검색함수_v3_인터페이스_정의서.md) 4.4절
-
-2026-12-09 (이슈 #164): ureka-content의 `V28__search_contents_v3.sql`(kdt-ureka/ureka-content#67, 병합 전)이 만드는 표다. 검색 함수 v3이 클릭 장르 점수와 클릭 국가 점수를 낼 때, 사용자의 클릭 비율과 견주는 기준 비율을 저장한다. 기준 비율은 `content_count ÷ total_count`다. 요청마다 세지 않고 세어 둔 값을 쓴다 (#153 결정 5).
-
-| 속성 | 자료형 | NULL | 기본값/생성 | 의미 |
-|---|---|---|---|---|
-| dimension | TEXT | N | 명시 입력 | `genre` 또는 `country` |
-| key | TEXT | N | 명시 입력 | 장르는 장르 키(아래 `rag.preference_genre_key`의 값, 번호를 문자로), 국가는 국가 코드 |
-| content_count | INTEGER | N | 명시 입력 | 그 장르(국가)가 붙은 검색 가능한 작품 수 |
-| total_count | INTEGER | N | 명시 입력 | 검색 가능한 작품 전체 수 |
-| counted_at | TIMESTAMPTZ | N | 명시 입력 | 센 시각 |
-
-**키·제약**
-
-```sql
-PRIMARY KEY (dimension, key)
-CHECK (dimension IN ('genre', 'country'))
-CHECK (char_length(key) > 0)
-CHECK (content_count >= 1 AND content_count <= total_count)
-```
-
-**함께 만드는 함수**
-
-| 함수 | 하는 일 |
-|---|---|
-| `rag.preference_genre_key(integer) → integer` | v3 정의서 4.2절의 장르 묶음 규칙. 10759 → 28, 878·10765 → 14, 10768 → 10752이고, 나머지 번호는 그대로다. 기준 비율을 셀 때와 검색 함수 v3이 같은 규칙을 쓰도록 함수 하나에 둔다. IMMUTABLE |
-| `rag.refresh_preference_base_rates() → void` | 표를 비우고, 검색 가능한 작품(`catalog.contents.is_searchable`)으로 다시 채운다. 한 작품에 같은 묶음의 번호가 두 개 붙어 있어도(예: 14와 878) 한 번만 센다. 표 잠금(SHARE ROW EXCLUSIVE)을 잡으므로 두 곳에서 동시에 부르면 뒤의 호출이 기다린다. 비우고 채우는 일이 한 트랜잭션 안에서 일어나므로, 검색 함수는 이전 값이나 새 값 가운데 하나만 본다 |
-
-두 함수는 검색 함수처럼 `06_구조DDL_SQL`에 넣지 않는다. 정의는 ureka-content V28에 있다.
-
-**처리·삭제/시행 규칙**
-
-- 세는 범위는 검색 가능 표시가 참인 작품 전체다. 검색 함수 v2·v3의 인지도 분모와 같은 범위다. 작품이 0편인 장르(국가)는 행을 두지 않는다.
-- 다시 세는 때: 마이그레이션 V28이 한 번 부른다. 작품을 넣거나 지식베이스 데이터(작품, 장르, 국가, 검색 가능 표시)를 고치는 작업은 같은 작업 안에서 `rag.refresh_preference_base_rates()`를 부른다. ureka-local은 seed를 넣은 뒤에, content의 시험은 시험 데이터를 넣은 뒤에 부른다. 정기적으로 다시 세는 일은 새 작품을 추가하게 될 때 정한다.
-- 다시 세는 함수를 둔 이유: v3 정의서 4.4절의 원안은 마이그레이션만 표를 채운다. 그런데 ureka-local은 content의 Flyway가 끝난 뒤 seed로 작품을 넣고, content의 시험은 시험마다 작품을 다시 넣는다. 마이그레이션 때는 작품이 없어 표가 비므로, 작품을 넣은 뒤 다시 셀 방법이 필요하다.
-- 표가 비어 있으면 검색 함수 v3은 `POLICY_VERSION_UNAVAILABLE`로 거절한다. 장르와 국가가 붙은 검색 가능한 작품이 하나도 없는 DB에서는 다시 세어도 표가 비고, v3을 쓸 수 없다.
-- 권한: 검색 함수의 소유 역할(`<db>_rag_search_definer`)은 이 표의 SELECT와 `rag.preference_genre_key`의 EXECUTE만 가진다. 호출 역할(`<db>_recommend_search`)은 이 표와 두 함수에 권한이 없다. `rag.refresh_preference_base_rates`는 PUBLIC 실행을 회수해서, 표의 소유자(마이그레이션을 실행한 계정)만 부를 수 있다. 적재 계정에 실행 권한을 줄지는 적재 연동 때 정한다.
-- 이 표는 content의 검색 함수 v3만 읽는다.
-- 구현과 검증의 상태 (2026-12-09): V28은 ureka-content 브랜치 `feat/67-search-contents-v3`에 있고 아직 병합 전이다. 서버 DB 덤프(2026-11-27, 검색 가능한 작품 29,940편)를 복원한 측정 전용 DB에서 다시 센 국가별 작품 수는 US 8,814편, KR 8,116편, JP 4,036편이다. v3 정의서 4.5절의 국가별 작품 수(나종원 님 실측)와 같다.
 
 ### rag.content_search_documents — 콘텐츠 검색문서 버전
 

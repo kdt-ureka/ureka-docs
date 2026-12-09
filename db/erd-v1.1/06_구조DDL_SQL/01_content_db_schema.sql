@@ -433,18 +433,12 @@ CREATE TABLE rag.rerank_policies (
     preference_weight NUMERIC(5,4),
     preference_genre_weight NUMERIC(5,4),
     preference_era_weight NUMERIC(5,4),
-    preference_country_weight NUMERIC(5,4),
-    click_boost_cap NUMERIC(6,4),
-    click_min_count INTEGER,
-    click_share_basis NUMERIC(5,4),
-    click_trust_cap NUMERIC(5,4),
-    click_trust_basis INTEGER,
     is_active BOOLEAN DEFAULT false NOT NULL,
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     description TEXT,
     PRIMARY KEY (policy_version),
     CHECK (char_length(btrim(policy_version)) > 0),
-    CHECK (cosine_transform IN ('shift_scale_v1', 'minmax_pool_v1', 'minmax_pool_v3')),
+    CHECK (cosine_transform IN ('shift_scale_v1', 'minmax_pool_v1')),
     CHECK (semantic_weight BETWEEN 0 AND 1 AND quality_weight BETWEEN 0 AND 1),
     CHECK (semantic_weight + quality_weight = 1.0000),
     CHECK (vote_count_cap > 0),
@@ -452,66 +446,26 @@ CREATE TABLE rag.rerank_policies (
     CHECK (
         (cosine_transform = 'shift_scale_v1'
             AND vote_count_cap IS NOT NULL
-            AND preference_weight IS NULL AND preference_genre_weight IS NULL AND preference_era_weight IS NULL
-            AND preference_country_weight IS NULL AND click_boost_cap IS NULL AND click_min_count IS NULL
-            AND click_share_basis IS NULL AND click_trust_cap IS NULL AND click_trust_basis IS NULL)
+            AND preference_weight IS NULL AND preference_genre_weight IS NULL AND preference_era_weight IS NULL)
         OR
         (cosine_transform = 'minmax_pool_v1'
             AND vote_count_cap IS NULL
             AND preference_weight IS NOT NULL AND preference_weight BETWEEN 0 AND 1
             AND preference_genre_weight IS NOT NULL AND preference_genre_weight BETWEEN 0 AND 1
-            AND preference_era_weight IS NOT NULL AND preference_era_weight BETWEEN 0 AND 1
-            AND preference_country_weight IS NULL AND click_boost_cap IS NULL AND click_min_count IS NULL
-            AND click_share_basis IS NULL AND click_trust_cap IS NULL AND click_trust_basis IS NULL)
-        OR
-        (cosine_transform = 'minmax_pool_v3'
-            AND vote_count_cap IS NULL
-            AND preference_weight IS NOT NULL AND preference_weight BETWEEN 0 AND 1
-            AND preference_genre_weight IS NOT NULL AND preference_genre_weight BETWEEN 0 AND 1
-            AND preference_era_weight IS NULL
-            AND preference_country_weight IS NOT NULL AND preference_country_weight BETWEEN 0 AND 1
-            AND click_boost_cap IS NOT NULL AND click_boost_cap > 1
-            AND click_min_count IS NOT NULL AND click_min_count >= 1
-            AND click_share_basis IS NOT NULL AND click_share_basis > 0 AND click_share_basis <= 1
-            AND click_trust_cap IS NOT NULL AND click_trust_cap BETWEEN 0 AND 1
-            AND click_trust_basis IS NOT NULL AND click_trust_basis >= 1)
+            AND preference_era_weight IS NOT NULL AND preference_era_weight BETWEEN 0 AND 1)
     )
 );
 COMMENT ON COLUMN rag.rerank_policies.policy_version IS ' / v2.1 계승';
-COMMENT ON COLUMN rag.rerank_policies.cosine_transform IS '정책이 쓰는 식. shift_scale_v1은 v1의 식(1 - distance / 2), minmax_pool_v1은 v2의 식(후보 풀 안에서 최솟값·최댓값 정규화), minmax_pool_v3은 v3의 식(정규화는 v2와 같고, 취향 항에 클릭 취향과 국가를 넣음) / v2.1 계승; 허용 값 추가는 ureka-content V19 (검색 함수 v2), V28 (검색 함수 v3)';
-COMMENT ON COLUMN rag.rerank_policies.semantic_weight IS '의미 항의 가중치. rag-rerank-v1, rag-rerank-v2, rag-rerank-v3 모두 0.8500 / v2.1 계승';
-COMMENT ON COLUMN rag.rerank_policies.quality_weight IS 'shift_scale_v1에서는 평점·투표 수 항의 가중치, minmax_pool_v1과 minmax_pool_v3에서는 정규화 log(1 + vote_count) 항의 가중치. rag-rerank-v1, rag-rerank-v2, rag-rerank-v3 모두 0.1500 / v2.1 계승';
-COMMENT ON COLUMN rag.rerank_policies.vote_count_cap IS 'shift_scale_v1에서만 쓴다. rag-rerank-v1은 10000. minmax_pool_v1과 minmax_pool_v3에서는 NULL / v2.1 계승; NULL 허용은 ureka-content V19 (검색 함수 v2)';
-COMMENT ON COLUMN rag.rerank_policies.preference_weight IS 'minmax_pool_v1과 minmax_pool_v3에서 쓴다. 취향 항의 가중치. rag-rerank-v2와 rag-rerank-v3은 0.2000 / ureka-content V19 (검색 함수 v2)';
-COMMENT ON COLUMN rag.rerank_policies.preference_genre_weight IS 'minmax_pool_v1과 minmax_pool_v3에서 쓴다. 취향 안에서 장르 항의 비율. rag-rerank-v2와 rag-rerank-v3은 0.7000 / ureka-content V19 (검색 함수 v2)';
-COMMENT ON COLUMN rag.rerank_policies.preference_era_weight IS 'minmax_pool_v1에서만 쓴다. 취향 안에서 시대 일치의 비율. rag-rerank-v2는 0.3000. minmax_pool_v3에서는 NULL(v3은 시대를 쓰지 않음) / ureka-content V19 (검색 함수 v2)';
-COMMENT ON COLUMN rag.rerank_policies.preference_country_weight IS 'minmax_pool_v3에서만 쓴다. 취향 안에서 국가 항의 비율. rag-rerank-v3은 0.3000 / ureka-content V28 (검색 함수 v3, 병합 전)';
-COMMENT ON COLUMN rag.rerank_policies.click_boost_cap IS 'minmax_pool_v3에서만 쓴다. 클릭 점수의 상한 배율(v3 정의서 4.2절). 1보다 크다. rag-rerank-v3은 3.0000 / ureka-content V28 (검색 함수 v3, 병합 전)';
-COMMENT ON COLUMN rag.rerank_policies.click_min_count IS 'minmax_pool_v3에서만 쓴다. 클릭 점수를 주는 최소 편수(4.2절). rag-rerank-v3은 2 / ureka-content V28 (검색 함수 v3, 병합 전)';
-COMMENT ON COLUMN rag.rerank_policies.click_share_basis IS 'minmax_pool_v3에서만 쓴다. 클릭 점수의 비중 기준(4.2절). rag-rerank-v3은 0.3000 / ureka-content V28 (검색 함수 v3, 병합 전)';
-COMMENT ON COLUMN rag.rerank_policies.click_trust_cap IS 'minmax_pool_v3에서만 쓴다. 온보딩 값이 있는 항목의 신뢰도 상한(4.3절). rag-rerank-v3은 0.5000 / ureka-content V28 (검색 함수 v3, 병합 전)';
-COMMENT ON COLUMN rag.rerank_policies.click_trust_basis IS 'minmax_pool_v3에서만 쓴다. 신뢰도가 1이 되는 누른 작품 수(4.3절의 신뢰도 기준 편수). rag-rerank-v3은 5 / ureka-content V28 (검색 함수 v3, 병합 전)';
+COMMENT ON COLUMN rag.rerank_policies.cosine_transform IS '정책이 쓰는 식. shift_scale_v1은 v1의 식(1 - distance / 2), minmax_pool_v1은 v2의 식(후보 풀 안에서 최솟값·최댓값 정규화) / v2.1 계승; 허용 값 추가는 ureka-content V19 (검색 함수 v2)';
+COMMENT ON COLUMN rag.rerank_policies.semantic_weight IS '의미 항의 가중치. rag-rerank-v1과 rag-rerank-v2 모두 0.8500 / v2.1 계승';
+COMMENT ON COLUMN rag.rerank_policies.quality_weight IS 'shift_scale_v1에서는 평점·투표 수 항의 가중치, minmax_pool_v1에서는 정규화 log(1 + vote_count) 항의 가중치. rag-rerank-v1과 rag-rerank-v2 모두 0.1500 / v2.1 계승';
+COMMENT ON COLUMN rag.rerank_policies.vote_count_cap IS 'shift_scale_v1에서만 쓴다. rag-rerank-v1은 10000. minmax_pool_v1에서는 NULL / v2.1 계승; NULL 허용은 ureka-content V19 (검색 함수 v2)';
+COMMENT ON COLUMN rag.rerank_policies.preference_weight IS 'minmax_pool_v1에서만 쓴다. 취향 항의 가중치. rag-rerank-v2는 0.2000 / ureka-content V19 (검색 함수 v2)';
+COMMENT ON COLUMN rag.rerank_policies.preference_genre_weight IS 'minmax_pool_v1에서만 쓴다. 취향 안에서 장르 일치의 비율. rag-rerank-v2는 0.7000 / ureka-content V19 (검색 함수 v2)';
+COMMENT ON COLUMN rag.rerank_policies.preference_era_weight IS 'minmax_pool_v1에서만 쓴다. 취향 안에서 시대 일치의 비율. rag-rerank-v2는 0.3000 / ureka-content V19 (검색 함수 v2)';
 COMMENT ON COLUMN rag.rerank_policies.is_active IS ' / v2.1 계승';
 COMMENT ON COLUMN rag.rerank_policies.created_at IS ' / v2.1 계승';
 COMMENT ON COLUMN rag.rerank_policies.description IS ' / v2.1 계승';
-
--- 클릭 취향의 기준 비율
-CREATE TABLE rag.preference_base_rates (
-    dimension TEXT NOT NULL,
-    key TEXT NOT NULL,
-    content_count INTEGER NOT NULL,
-    total_count INTEGER NOT NULL,
-    counted_at TIMESTAMPTZ NOT NULL,
-    PRIMARY KEY (dimension, key),
-    CHECK (dimension IN ('genre', 'country')),
-    CHECK (char_length(key) > 0),
-    CHECK (content_count >= 1 AND content_count <= total_count)
-);
-COMMENT ON COLUMN rag.preference_base_rates.dimension IS 'genre 또는 country / ureka-content V28 (검색 함수 v3, 병합 전)';
-COMMENT ON COLUMN rag.preference_base_rates.key IS '장르는 rag.preference_genre_key의 값(번호를 문자로), 국가는 국가 코드 / ureka-content V28 (검색 함수 v3, 병합 전)';
-COMMENT ON COLUMN rag.preference_base_rates.content_count IS '그 장르(국가)가 붙은 검색 가능한 작품 수 / ureka-content V28 (검색 함수 v3, 병합 전)';
-COMMENT ON COLUMN rag.preference_base_rates.total_count IS '검색 가능한 작품 전체 수 / ureka-content V28 (검색 함수 v3, 병합 전)';
-COMMENT ON COLUMN rag.preference_base_rates.counted_at IS '센 시각 / ureka-content V28 (검색 함수 v3, 병합 전)';
 
 -- 콘텐츠 검색문서 버전
 CREATE TABLE rag.content_search_documents (
