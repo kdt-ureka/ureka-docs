@@ -16,7 +16,7 @@
 
 refresh는 auth만 읽는다. 다른 서비스는 refresh를 받지도 검사하지도 않는다.
 
-**관리자 전용 토큰은 없다.** 관리자는 `ADMIN` 역할이 있는 회원이며 같은 access 토큰을 쓴다. 역할은 `roles` 클레임으로 싣는다([3절](#3-클레임), [관리자 권한](#관리자-권한)).
+**관리자 전용 토큰은 없다.** 관리자는 관리자 전용 계정으로 관리자 로그인(API-AUTH-016)을 하고, 회원과 같은 모양의 access 토큰을 받는다. 역할은 `roles` 클레임으로 싣고, 관리자 토큰에만 `username`이 더 들어간다([3절](#3-클레임), [관리자 권한](#관리자-권한)). 관리자 로그인·계정은 2026-12-10에 정했고 구현 전이다.
 
 사용자 JWT를 받는 서비스는 auth, chat, content, ops다. **recommend는 사용자 JWT를 받지 않는다.** chat이 부르는 내부 서비스이며 기존 내부 인증(`X-Internal-Token`)을 쓴다. 내부 토큰을 없앨지는 NetworkPolicy 검증 조건을 따른다.
 
@@ -51,11 +51,12 @@ refresh는 auth만 읽는다. 다른 서비스는 refresh를 받지도 검사하
 | `actor_id` | 회원·비회원 공통 소유자 ID | UUID string | `actor_id` (`auth.actors.actor_id`) | `actor_id` (`sub`와 같은 값) | chat이 쓴다 |
 | `typ` | 토큰 종류 | string | `"access"` | `"guest"` | 둘 다 아니면 401. 회원 전용 기능은 `"access"`만 |
 | `fid` | 로그인 계열 ID. 로그인 한 번에 하나, 재발급해도 유지 | UUID string | 있음 | 없음 | auth만 Redis `auth:family:{fid}`로 계열을 확인한다([4절](#4-받는-쪽-검증-순서) 6번). 다른 서비스는 확인하지 않는다 |
-| `roles` | 회원의 역할 목록 | string 배열 | `auth.user_roles`의 값. `"USER"`, `"ADMIN"` | 없음 | 관리자 API를 받는 서비스(ops)가 `"ADMIN"` 포함 여부를 본다([관리자 권한](#관리자-권한)). 다른 서비스는 보지 않는다 |
+| `roles` | 회원의 역할 목록 | string 배열 | `auth.user_roles`의 값. `"USER"`, `"ADMIN"`, `"SUPER_ADMIN"` | 없음 | 관리자 API를 받는 서비스(ops)가 `"ADMIN"` 포함 여부를 본다([관리자 권한](#관리자-권한)). `"SUPER_ADMIN"`은 auth만 본다. 다른 서비스는 보지 않는다 |
+| `username` | 관리자 아이디 | string | 관리자 계정의 토큰에만 있다. 회원 토큰에는 없다 | 없음 | ops가 변경 이력·알림 확인의 "누가"로 저장한다. 다른 서비스는 보지 않는다 |
 | `iat` | 발급 시각 | number (초) | 발급 시각 | 발급 시각 | 참고용 |
 | `exp` | 만료 시각 | number (초) | `iat` + 15분 | `iat` + 7일 | 지났으면 401 `AUTH_TOKEN_EXPIRED` |
 
-모든 클레임은 auth가 발급할 때 채운다. 받는 쪽은 읽기만 한다. 필수 여부: `fid`·`roles`는 회원만, 나머지는 회원·비회원 모두 필수.
+모든 클레임은 auth가 발급할 때 채운다. 받는 쪽은 읽기만 한다. 필수 여부: `fid`·`roles`는 회원만, `username`은 관리자 계정만, 나머지는 회원·비회원 모두 필수.
 
 **`aud`(audience)는 발급하지 않고, 받는 쪽도 요구하지 않는다.** 모든 서비스가 같은 발급자(`ureka-auth`)의 공통 access 토큰을 받는 구조라서 토큰을 서비스별로 나누지 않는다. 받는 쪽은 서명·발급자·만료·종류와 기능별 권한만 검사한다.
 
@@ -78,7 +79,24 @@ refresh는 auth만 읽는다. 다른 서비스는 refresh를 받지도 검사하
 }
 ```
 
-관리자인 회원은 `"roles": ["USER", "ADMIN"]`처럼 `"ADMIN"`이 함께 들어간다. 나머지 클레임은 같다.
+**관리자 예시**
+
+```json
+{
+  "iss": "ureka-auth",
+  "sub": "8f14e45f-0000-7000-8000-000000000011",
+  "actor_id": "c7b1e290-0000-7000-8000-000000000012",
+  "typ": "access",
+  "fid": "a3c2b1d0-0000-7000-8000-000000000013",
+  "roles": ["ADMIN"],
+  "username": "opsadmin01",
+  "iat": 1762650000,
+  "exp": 1762650900
+}
+```
+
+- 관리자 계정의 `roles`는 `["ADMIN"]`, 슈퍼관리자는 `["ADMIN", "SUPER_ADMIN"]`이다. `"USER"`는 없다.
+- 나머지 클레임은 회원과 같다. `actor_id`도 있다. 관리자 계정을 만들 때 `auth.actors`에 한 줄을 같이 만든다. 받는 쪽의 검증 순서를 바꾸지 않기 위해서다.
 
 **비회원 예시**
 
@@ -118,7 +136,7 @@ refresh는 auth만 읽는다. 다른 서비스는 refresh를 받지도 검사하
 |---|---|---|
 | content | `sub` (회원만) | `catalog.recent_searches.user_id` |
 | chat | `actor_id` | `chat.conversations.actor_id`, `chat.daily_message_usage.actor_id`, `chat.idempotency_keys.actor_id` 등 |
-| ops | `roles`, `sub` | `roles`로 관리자 여부를 확인하고, `sub`(user_id)를 `ops.idempotency_keys.admin_user_id`, `ops.incident_timeline.author_user_id`에 쓴다 |
+| ops | `roles`, `sub`, `username` | `roles`로 관리자 여부를 확인하고, `sub`(user_id)를 `ops.idempotency_keys.admin_user_id`, `ops.incident_timeline.author_user_id`, `ops.alerts.reviewer_user_id`에 쓴다. `username`은 `ops.incident_timeline.author_ref`, `ops.alerts.reviewer_ref`에 쓴다. `username`이 없는 토큰이면 `sub`를 대신 쓴다 |
 
 ## 4. 받는 쪽 검증 순서
 
@@ -146,7 +164,9 @@ refresh는 auth만 읽는다. 다른 서비스는 refresh를 받지도 검사하
 - 유효한 토큰인데 `"ADMIN"`이 없으면(일반 회원, guest) 401이 아니라 403 `AUTH_FORBIDDEN`이다. 누구인지는 확인됐고 권한만 없다.
 - 받는 쪽은 auth DB를 조회하지 않는다. 토큰의 `roles`만 믿는다.
 - **역할을 주거나 빼도 이미 발급된 access 토큰은 바뀌지 않는다.** 변경은 다음 재발급부터 반영되므로 최대 15분 늦다. 회수된 관리자의 토큰이 만료까지 관리자 API를 통과할 수 있다는 위험을 받아들인다([로그아웃 후 access 토큰](#로그아웃-후-access-토큰)과 같은 성격).
-- 관리자 계정을 어떻게 발급하는지와 `/api/admin`의 IP 제한은 이 문서 범위가 아니다([미결정사항](../requirements/ureka_미결정사항_v1.0.md)).
+- 슈퍼관리자 전용 기능(관리자 계정 목록·만들기·끄기·지우기, API-AUTH-019~022)은 auth가 받는다. `roles`에 `"SUPER_ADMIN"`이 없으면 403 `AUTH_FORBIDDEN`이다. 슈퍼관리자의 `roles`에는 `"ADMIN"`도 함께 있어서 ops는 지금처럼 `"ADMIN"`만 보면 된다.
+- 관리자 계정을 끄면(API-AUTH-021) 그 계정의 리프레시 토큰을 모두 없앤다. 이미 발급된 access 토큰은 만료(최대 15분)까지 통과할 수 있다.
+- 관리자 계정은 슈퍼관리자가 만든다([API 명세서](ureka_API명세서_v1.0.md) "관리자 화면" 절). 첫 슈퍼관리자는 DB에 직접 넣는다. `/api/admin`의 IP 제한은 이 문서 범위가 아니다([미결정사항](../requirements/ureka_미결정사항_v1.0.md)).
 
 ### 로그아웃 후 access 토큰
 
@@ -287,6 +307,8 @@ auth 반영 작업(이 문서 병합 후)으로 맞춘다.
 |---|---|---|
 | `actor_id` 클레임 | 없음 | 회원·비회원 모두 |
 | `roles` 클레임 | 없음 | 회원 토큰에 `auth.user_roles` 값을 싣는다 |
+| 관리자 로그인 (API-AUTH-016) | 없음 | 관리자 전용 계정만 통과. `roles`에 `ADMIN`·`SUPER_ADMIN`, 관리자 토큰에 `username` |
+| 일반 로그인의 관리자 계정 | 구분 없음 | 관리자 계정은 401 `AUTH_INVALID_CREDENTIALS` |
 | 가입 시 actor | 만들지 않음 | MEMBER actor 생성 |
 | 비회원 발급 시 actor | 만들지 않음 (토큰 안의 UUID만) | GUEST actor 생성, 토큰 해시 저장 |
 | 탈퇴 정리 호출 | `DELETE /internal/v1/actors/{actorId}` | `PUT /internal/v1/subject-cleanups/{cleanupRequestId}` |
