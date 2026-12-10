@@ -12,13 +12,15 @@
 |---|---|---|---|
 | 장애 대응 | 12 | API-OPS-001~013 (기존 번호) | 006·007·008·009·013은 배포됨. 나머지와 아래 "더하는 칸"은 구현해 두었고 올리기 전 |
 | 관리자 로그인·계정 | 11 | 새로 7개 (번호 제안: API-AUTH-016~022) | 설계만 있음. 구현 전 |
-| 회원 관리·작품 관리 (보기만) | 피그마에 없음. 예시 그림 3장 | 새로 3개 (번호 제안: API-AUTH-023, API-CONTENT-016~017) | 설계만 있음. 구현 전 |
+| 회원 관리 (보기만) | 피그마에 없음. 예시 그림 1장 | 새로 1개 (번호 제안: API-AUTH-023) | 설계만 있음. 구현 전 |
 
 이 문서가 바꾸는 것은 세 가지다.
 
 1. 기존 API-OPS 응답에 피그마가 보여 주는 칸을 **더한다**. 기존 칸은 빼거나 바꾸지 않는다.
 2. 관리자 로그인·계정 API를 **새로 정한다**.
-3. 회원 관리·작품 관리 API를 **보기만 하는 범위로 새로 정한다** (12/07 회의에서 나온 것).
+3. 회원 관리 API를 **보기만 하는 범위로 새로 정한다** (12/07 회의에서 나온 것).
+
+**관리자 관련 기능은 이 설계안 범위로 끝낸다.** 여기에 없는 기능(회원 정지, 작품 관리 등)은 더 만들지 않는다.
 
 ## 2. 화면과 API
 
@@ -125,11 +127,11 @@ auth 서비스에 둔다. ADR-07의 결정(관리자 전용 로그인, 슈퍼관
 | ops 권한 검사 | 지금은 `roles`에 `ADMIN`이 있어야 통과한다. `SUPER_ADMIN`도 통과시킨다 |
 | 첫 슈퍼관리자 | API가 아니다. 배포 때 한 번만 만드는 방식(ADR-07의 제안)을 정해야 한다 |
 
-## 5. 회원 관리·작품 관리 API (새로 정함, 보기만)
+## 5. 회원 관리 API (새로 정함, 보기만)
 
-12/07 회의에서 회원 관리와 컨텐츠 관리가 필요하다는 말이 나왔다. 요구사항정의서와 피그마에는 아직 없다. 여기서는 **보기만 하는 범위**로 정한다. 회원 정지, 작품 숨기기·추가·수정·삭제는 넣지 않는다.
+12/07 회의에서 회원 관리와 컨텐츠 관리가 필요하다는 말이 나왔다. 요구사항정의서와 피그마에는 아직 없다. 여기서는 **회원 목록을 보는 것만** 정한다. 회원 정지는 넣지 않는다. 작품 관리(작품 목록, 적재 기록, 숨기기)는 content 서비스에 새 작업이 필요해서 이번 범위에서 뺐다.
 
-- 세 API 모두 읽기만 한다. DB는 바꾸지 않는다.
+- 읽기만 한다. DB는 바꾸지 않는다.
 - 권한은 관리자(`ADMIN` 또는 `SUPER_ADMIN`). 아니면 403 `AUTH_FORBIDDEN`
 - 목록은 다른 목록 API와 같이 `limit`(기본 20, 최대 100)과 `cursor`로 넘긴다.
 - 화면은 피그마에 없어서 예시 그림을 붙였다. 예시이고 확정이 아니다.
@@ -137,8 +139,6 @@ auth 서비스에 둔다. ADR-07의 결정(관리자 전용 로그인, 슈퍼관
 | API ID (제안) | 기능 | 방식·주소 | 서비스 | 요청 | 성공 응답 |
 |---|---|---|---|---|---|
 | API-AUTH-023 | 회원 목록 | GET `/api/auth/v1/admin/users` | auth | `query`(아이디·닉네임 일부), `status`, `limit`, `cursor` | 200 `{ "items": [{ "userId", "username", "nickname", "emailMasked", "provider", "status", "createdAt" }], "nextCursor", "counts": { "total" } }` |
-| API-CONTENT-016 | 작품 목록 | GET `/api/content/v1/admin/contents` | content | `query`(제목 일부), `visible`(true/false), `limit`, `cursor` | 200 `{ "items": [{ "contentId", "title", "posterUrl", "contentTypeId", "releaseYear", "visible", "hiddenReason", "updatedAt" }], "nextCursor", "counts": { "total", "visible" } }` |
-| API-CONTENT-017 | 적재 기록 | GET `/api/content/v1/admin/ingestion-runs` | content | `limit`, `cursor` | 200 `{ "items": [{ "runId", "source", "mediaType", "status", "startedAt", "completedAt", "itemCount", "failureReason" }], "nextCursor" }` |
 
 칸의 뜻:
 
@@ -147,21 +147,12 @@ auth 서비스에 둔다. ADR-07의 결정(관리자 전용 로그인, 슈퍼관
 | `provider` | 가입 방식: `LOCAL`(아이디), `GOOGLE`, `NAVER` | `auth.accounts.provider` |
 | 회원 `status` | `PENDING_SIGNUP`(가입 중), `ACTIVE`(사용 중), `WITHDRAWING`(탈퇴 처리 중). 가입이 끝난 계정인지를 뜻한다. 지금 접속해 있는지가 아니다 | `auth.accounts.status` |
 | `emailMasked` | 이메일 앞 두 글자만 남기고 가린 값. 전체 이메일은 주지 않는다 | `auth.accounts.email` |
-| `posterUrl` | 포스터 주소. 없으면 `null`이고 화면은 기본 그림을 보여 준다(프론트 Poster 부품에 이미 있음) | `catalog.contents.poster_path` |
-| `visible` | 사용자 화면의 검색·추천에 나오는 작품이면 true | `catalog.contents.is_searchable` |
-| `hiddenReason` | 안 보이는 이유: `MANUAL_HIDDEN`(운영자가 숨김), `POLICY_EXCLUDED`(정책 제외), `NOT_READY`(검색 조건을 아직 못 채움). 보이면 `null` | `manual_hidden`, `policy_excluded` |
-| 적재 `source` | `tmdb_movie`, `tmdb_tv`, `tmdb_ott`, `gemini`, `embedding` | `ingest.ingestion_runs.source` |
-| 적재 `status` | `running`, `completed`, `failed`, `cancelled` | `ingest.ingestion_runs.status` |
 
 마지막 로그인 시각은 넣지 않았다. auth DB에 저장하는 곳이 없다.
 
 예시 그림:
 
-| 회원 목록 | 작품 목록 | 적재 기록 |
-|---|---|---|
-| ![회원 목록 예시](images/admin/admin-members.png) | ![작품 목록 예시](images/admin/admin-contents.png) | ![적재 기록 예시](images/admin/admin-ingestion-runs.png) |
-
-작품 목록 그림의 포스터는 자리만 표시한 색 상자다. 실제 포스터가 아니다.
+![회원 목록 예시](images/admin/admin-members.png)
 
 ## 6. 정해야 하는 것
 
@@ -175,12 +166,11 @@ auth 서비스에 둔다. ADR-07의 결정(관리자 전용 로그인, 슈퍼관
 | 6 | 확인 완료한 알림이 다시 울리면 | 확인 상태를 그대로 둔다 | CN |
 | 7 | 계정 지우기 | 실제로 지운다. 지운 사람이 남긴 장애 기록의 계정 번호는 남는다 | auth |
 | 8 | 회원 목록에서 이메일을 어디까지 보이는가 | 앞 두 글자만. 개인정보라 전체는 주지 않는다 | auth, 팀 |
-| 9 | 회원 관리·작품 관리 화면 | 피그마에 없다. 예시 그림을 보고 PD가 화면을 정해야 한다 | PD |
-| 10 | 작품 숨기기 | 넣지 않았다. DB에 숨김 칸(`manual_hidden`)은 있고 검색·추천은 이미 거르지만, 작품 상세·인물별 목록·채팅 카드는 거르지 않아 같이 정할 것이 많다 | content, PD |
+| 9 | 회원 관리 화면 | 피그마에 없다. 예시 그림을 보고 PD가 화면을 정해야 한다 | PD |
 
 ## 7. 진행 순서
 
 1. 이 문서 확인 (프론트, PD, auth 담당)
 2. 확인된 내용을 API 명세서 표와 ERD·JWT 계약에 옮김
-3. 서버 올림: ops(장애 대응)는 구현이 있어 바로, auth(로그인·계정, 회원 목록)와 content(작품 목록, 적재 기록)는 구현부터
+3. 서버 올림: ops(장애 대응)는 구현이 있어 바로, auth(로그인·계정, 회원 목록)는 구현부터
 4. 프론트가 화면에 연결
