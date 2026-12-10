@@ -2199,7 +2199,7 @@ CREATE UNIQUE INDEX rag_one_active_policy_per_formula_uq ON rag.rerank_policies 
 - 시험 정책으로 활성 표시를 옮기는 일은 시험용(로컬) DB에서만 하고, 끝나면 `rag-rerank-v3`을 다시 활성으로 둔다. 서비스가 쓰는 DB(dev, prod)에서는 옮기지 않는다. 서비스가 v3을 쓰는 환경에서 옮기면 서비스가 보내는 `rag-rerank-v3` 요청이 거절되어 추천이 멈추기 때문이다. 서비스와 평가 도구의 DB 계정은 함수 실행 권한만 있어서 정책 표를 고칠 수 없으므로, 옮기는 일은 시험하는 사람이 그 DB에서 직접 SQL로 한다 (2026-12-09, PR #165 리뷰에서 recommend 담당 제안).
 - 검색 함수는 자기 식의 정책만 받는다. v1 함수는 `cosine_transform = 'shift_scale_v1'`인 활성 정책만, v2 함수는 `cosine_transform = 'minmax_pool_v1'`인 활성 정책만, v3 함수는 `cosine_transform = 'minmax_pool_v3'`인 활성 정책만 받는다. 다른 식의 정책 이름을 넣으면(예: v2 함수에 `rag-rerank-v3`, v3 함수에 `rag-rerank-v2`) `POLICY_VERSION_UNAVAILABLE`로 거절한다. v1 함수의 이 확인은 ureka-content `V20__search_contents_v1_policy_formula_check.sql`이 더했다. V20 전에는 v1 함수가 v2의 정책을 받아 `final_score`가 null인 정상 응답을 냈다. 올바른 정책 이름(`rag-rerank-v1`)을 쓰는 v1 호출의 입력, 반환, 점수는 V20 전후가 같다.
 - 구현과 검증의 상태 (2026-11-22): V19와 V20은 ureka-content main에 병합되었고, ureka-content의 시험(전용 DB에 전체 마이그레이션을 적용하는 방식)으로 확인했다. 서버의 DB에 V19·V20이 적용되었는지는 이 문서를 고친 시점에 확인하지 못했다 (CN 담당의 후속 작업).
-- 구현과 검증의 상태 (2026-12-09): V28은 PR kdt-ureka/ureka-content#68로 2026-12-09 병합되었다. 그 PR의 시험으로 확인했고, 서버 DB 덤프(2026-11-27)를 복원한 측정 전용 DB에도 적용해 확인했다. 서버 DB에는 아직 적용하지 않았다.
+- 구현과 검증의 상태 (2026-12-09): V28은 PR kdt-ureka/ureka-content#68로 2026-12-09 병합되었다. 그 PR의 시험으로 확인했고, 서버 DB 덤프(2026-11-27)를 복원한 측정 전용 DB에도 적용해 확인했다. dev DB에는 2026-12-10에 적용했다(CN 확인). prod DB에는 아직 적용하지 않았다.
 
 ### rag.preference_base_rates — 클릭 취향의 기준 비율
 
@@ -2241,7 +2241,7 @@ CHECK (content_count >= 1 AND content_count <= total_count)
 - 표가 비어 있으면 검색 함수 v3은 `POLICY_VERSION_UNAVAILABLE`로 거절한다. 장르와 국가가 붙은 검색 가능한 작품이 하나도 없는 DB에서는 다시 세어도 표가 비고, v3을 쓸 수 없다.
 - 권한: 세 함수 모두 PUBLIC 실행 권한을 회수한다. 검색 함수의 소유 역할(`<db>_rag_search_definer`)은 이 표의 SELECT와 `rag.preference_genre_key`의 EXECUTE만 가지고, 쓰기 권한은 없다. 호출 역할(`<db>_recommend_search`)은 `rag.search_contents_v3`의 EXECUTE만 가지고, 이 표와 두 보조 함수에는 권한이 없다. `rag.refresh_preference_base_rates`는 호출자 권한(SECURITY INVOKER)으로 실행하고 `search_path`를 `pg_catalog, pg_temp`로 고정한다. 이 함수와 `rag.preference_genre_key`, 이 표의 소유자는 마이그레이션을 실행한 계정이고, 검색 함수의 소유 역할에 넘기지 않는다. 그래서 다시 세는 함수는 표의 소유자만 부를 수 있다. 적재 계정에 실행 권한을 줄지는 적재 연동 때 정한다.
 - 이 표는 content의 검색 함수 v3만 읽는다.
-- 구현과 검증의 상태 (2026-12-09): V28은 PR kdt-ureka/ureka-content#68로 2026-12-09 병합되었다. 서버 DB에는 아직 적용하지 않았다. 서버 DB 덤프(2026-11-27, 검색 가능한 작품 29,940편)를 복원한 측정 전용 DB에서 다시 센 국가별 작품 수는 US 8,814편, KR 8,116편, JP 4,036편이다. v3 정의서 4.5절의 국가별 작품 수(recommend 담당이 같은 덤프로 센 값)와 같다.
+- 구현과 검증의 상태 (2026-12-09): V28은 PR kdt-ureka/ureka-content#68로 2026-12-09 병합되었다. dev DB에는 2026-12-10에 적용했다(CN 확인). prod DB에는 아직 적용하지 않았다. 서버 DB 덤프(2026-11-27, 검색 가능한 작품 29,940편)를 복원한 측정 전용 DB에서 다시 센 국가별 작품 수는 US 8,814편, KR 8,116편, JP 4,036편이다. v3 정의서 4.5절의 국가별 작품 수(recommend 담당이 같은 덤프로 센 값)와 같다.
 
 ### rag.content_search_documents — 콘텐츠 검색문서 버전
 
