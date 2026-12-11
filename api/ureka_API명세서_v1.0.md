@@ -166,6 +166,16 @@
 | API-CHAT-014 | v1 | SSE 규칙 |  |  |  |  |  |  |  | 복구 | accepted 후 연결 끊김 |  | API-CHAT-015로 상태 조회 |  |  | 초안 | accepted 전이면 같은 키·본문으로 재전송. JSON 재생의 원래 두 ID로 대화·상태 복구 |  |
 | API-CHAT-014 | v1 | SSE 규칙 |  |  |  |  |  |  |  | 배포 | 프록시 설정 |  | ALB timeout 60초 기준, 응답 버퍼링 금지, Cache-Control: no-store |  |  | 초안 |  |  |
 
+### 체류시간 Agent 공개 API (프런트 확인 전 제안)
+
+| ID | 메서드·경로 | 설명 |
+|---|---|---|
+| API-CHAT-018 | `POST /api/chat/v1/agent/judgments` | 회원의 방문 기록을 받아 개입 여부를 판단하고, 추천이면 제안 ID와 화면용 키워드를 반환한다. |
+| API-CHAT-019 | `POST /api/chat/v1/agent/offers/{offerId}/chat-requests` | 회원의 제안을 한 번만 접수하고 대화 ID와 요청 ID를 반환한다. |
+| API-CHAT-015 | `GET /api/chat/v1/chat-requests/{chatRequestId}` | Agent 첫 추천의 진행 상태와 결과를 기존 응답 형식으로 조회한다. 해당 요청의 `userMessageId`만 `null`이다. |
+
+요청 필드, 중복 처리와 오류 응답은 [브라우저 공개 API 제안](체류시간_agent_계약_초안.md#브라우저-공개-api-프런트-확인-전-제안)을 따른다.
+
 ### 선호 국가(`countryCodes`) (2026-12-08, #157, 구현 전 계약)
 
 API-CHAT-002·005·006의 `preferences`에 선호 국가 `countryCodes`를 더한다. 온보딩 3단계가 시대에서 국가로 바뀌었기 때문이다 (REC_SETUP-003).
