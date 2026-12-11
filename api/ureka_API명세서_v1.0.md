@@ -176,6 +176,53 @@
 
 요청 필드, 중복 처리와 오류 응답은 [브라우저 공개 API 제안](체류시간_agent_계약_초안.md#브라우저-공개-api-프런트-확인-전-제안)을 따른다.
 
+#### API-CHAT-015 · Agent 첫 추천 완료 응답 (HTTP 200)
+
+`userMessageId`는 `null`이다. 프런트는 `data.chatRequest.assistantMessage.recommendation.items`를 결과 모달에 표시한다. 이 예시는 1편이 완료된 경우다.
+
+```json
+{
+  "data": {
+    "chatRequest": {
+      "chatRequestId": "00000000-0000-4000-8000-000000000003",
+      "conversationId": "00000000-0000-4000-8000-000000000001",
+      "status": "COMPLETED",
+      "quotaCharged": true,
+      "userMessageId": null,
+      "assistantMessage": {
+        "messageId": "00000000-0000-4000-8000-000000000004",
+        "role": "ASSISTANT",
+        "status": "COMPLETED",
+        "text": "조건에 맞는 작품을 골랐어요.",
+        "createdAt": "2026-12-11T10:00:04+09:00",
+        "recommendation": {
+          "recommendationId": "00000000-0000-4000-8000-000000000005",
+          "personaId": "00000000-0000-4000-8000-000000000002",
+          "items": [
+            {
+              "content": {
+                "contentId": "00000000-0000-4000-8000-000000000006",
+                "title": "새벽의 무전",
+                "releaseYear": 2021
+              },
+              "reason": "두 형사가 무전으로 사건을 풀어가는 스릴러예요.",
+              "watchProviders": [],
+              "externalRating": null
+            }
+          ],
+          "shortage": true,
+          "aiGenerated": true,
+          "createdAt": "2026-12-11T10:00:04+09:00"
+        }
+      },
+      "error": null,
+      "createdAt": "2026-12-11T10:00:00+09:00"
+    }
+  },
+  "meta": { "requestId": "agent-completed-example" }
+}
+```
+
 ### 선호 국가(`countryCodes`) (2026-12-08, #157, 구현 전 계약)
 
 API-CHAT-002·005·006의 `preferences`에 선호 국가 `countryCodes`를 더한다. 온보딩 3단계가 시대에서 국가로 바뀌었기 때문이다 (REC_SETUP-003).
