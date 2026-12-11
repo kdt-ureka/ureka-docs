@@ -56,7 +56,7 @@ PublicConditions의 허용 속성은 genreIds/situationIds/moodIds(UUID[]), minR
 - `excludedContentIds`는 이번 요청에서 제외가 확정된 작품이다. 대표적으로 이미 추천한 작품이며, 사용자가 "본 것도 포함해줘"라고 해도 계속 제외한다.
 - **이미 추천한 작품의 범위(2026-12-07 다시 정함, docs#145).** CHAT은 선택한 대화에서 성공한 추천이 보여 준 작품 전체다. 대화가 이어지는 동안 유지하고 시간이 지났다고 풀지 않는다. 새 대화는 빈 목록에서 시작한다. GENRE는 지금처럼 직전 성공 추천 한 번분이다. recommend는 받은 목록을 그대로 제외하며 동작이 바뀌지 않는다. 제외한 뒤 조건에 맞는 새 작품이 3편보다 적으면 예전 작품으로 채우지 않고 기존 1~2편·0편 응답과 안내 문구를 그대로 쓴다.
   - **적용 시점.** chat이 구현해 배포한 뒤부터 적용한다. 그 전까지 chat은 CHAT에서도 직전 성공 추천 한 번분만 보낸다.
-- `watchedContentIds`는 시청 이력 때문에 **조건부로** 제외할 작품이다. recommend가 조건을 합친 최종 `effectiveConditions.excludeWatched`가 true일 때만 적용하고, false이거나 없으면 이 목록은 무시한다. 새 chat부터 시청 ID는 `finalOverrides.excludeWatched=true`일 때도 `excludedContentIds`가 아니라 `watchedContentIds`로 전달한다(docs#50의 합쳐 보내기 규칙을 대체하며, 전환 중 호환은 아래 "적용 순서와 호환"을 따른다).
+- `watchedContentIds`는 시청 이력 때문에 **조건부로** 제외할 작품이다(줄거리 찾기에서는 적용하지 않는다, 5.2절). recommend가 조건을 합친 최종 `effectiveConditions.excludeWatched`가 true일 때만 적용하고, false이거나 없으면 이 목록은 무시한다. 새 chat부터 시청 ID는 `finalOverrides.excludeWatched=true`일 때도 `excludedContentIds`가 아니라 `watchedContentIds`로 전달한다(docs#50의 합쳐 보내기 규칙을 대체하며, 전환 중 호환은 아래 "적용 순서와 호환"을 따른다).
 - 적용하는 경우 recommend는 두 목록을 중복 없이 합쳐 최초 검색과 부족분 보충(D54)에 같은 목록으로 쓴다. 이미 선택한 작품의 중복 제거까지 이 목록으로 대신하지 않는다.
 - 두 목록은 **제외 사유**로 나눈다. 시청한 작품이라도 직전 추천 같은 독립적인 확정 제외 사유가 있으면 `excludedContentIds`에 유지한다. 두 목록 사이의 ID 중복은 허용하며 합집합으로 계산한다(각 배열 내부의 중복은 금지). 예: 직전 추천 작품 A가 시청 클릭 기록에도 있고 사용자가 "본 것도 포함해줘"라고 해서 최종 값이 false여도 A는 계속 제외한다.
 - actor ID/JWT/시청 시각은 전달하지 않는다. 작품 ID만 전달한다.
@@ -286,12 +286,16 @@ execution은 단계별 운영 계측을 위한 확장 metadata이며 추천 판�
 
 | 항목 | 일반 추천 | 줄거리 찾기 |
 |---|---|---|
-| 검색 점수 | 0.85×의미 + 0.15×인지도 + 0.20×취향 | 0.85×의미 + 0.15×인지도. 취향 가산점은 쓰지 않는다(검색 함수에 취향을 비워 보낸다). 찾기는 사용자의 취향이 아니라 말한 작품을 찾는 일이다 |
+| 검색 점수 | 0.85×의미 + 0.15×인지도 + 0.20×취향 | 0.85×의미 + 0.15×인지도. 취향 가산점은 모두 쓰지 않는다(v2의 장르·시대, v3의 장르·국가·클릭 취향. 검색 함수에 취향을 비워 보낸다). 찾기는 사용자의 취향이 아니라 말한 작품을 찾는 일이다 |
+| 회원이 고른 OTT | 그 OTT에서 제공하는 작품만 검색(필터) | 거르지 않는다(검색 함수에 OTT를 보내지 않는다). 찾는 작품이 회원의 OTT에 없어도 찾아야 하기 때문이다. 카드의 시청 가능 OTT는 chat이 지금처럼 결합해 보여 준다 |
+| 시청 이력 제외(`excludeWatched`, `watchedContentIds`) | 최종 `excludeWatched=true`이면 적용 | 적용하지 않는다("옛날에 본 건데"처럼 본 작품을 찾는 경우가 많다). 이 요청의 `effectiveConditions`에 `excludeWatched`를 넣지 않는다 |
 | 3편 구성 | 관련도 2 + 유명작 1(오케스트레이션 4절) | 관련도 순서 1~3위. 유명작 칸을 쓰지 않는다 |
 | 작품 선택 | 이유 생성 AI가 부적합 후보를 거절하고 D54로 보충 | AI가 후보를 다시 고르거나 거절하지 않는다(정답 작품이 순서와 다르게 빠지지 않게). 검색 순서 그대로 쓴다 |
 | 카드 문구(`reason`) | 추천 이유 | 사용자 설명과 맞는 점(예: "형사 둘이 무전기로 사건을 푸는 내용이에요"). 제공된 작품 사실만 쓰고 스포일러 검증은 같다 |
 
-필터(`is_adult` 제외, 사용자가 말한 매체·나라 등), 확정 제외(`excludedContentIds`)와 조건부 제외, 같은 collection 중복 제외, 5.1절의 검색 전 안내 판정은 일반 추천과 같다. 검색 결과가 0편이면 `RECOMMEND` + [] + M1이다. 카드 문구 생성이 실패하면 기존 안전 대체(고정 문구, M5, `aiGenerated=false`) 규칙을 따른다.
+사용자가 말한 조건의 필터(`is_adult` 제외, 매체·나라·연도 등), 확정 제외(`excludedContentIds`, 이 대화에서 이미 보여 준 작품 포함), 같은 collection 중복 제외, 5.1절의 검색 전 안내 판정은 일반 추천과 같다. 검색 결과가 0편이면 `RECOMMEND` + [] + M1이다.
+
+카드 문구는 작품을 빼거나 바꾸는 데 쓰지 않는다. 일부 작품의 문구만 생성·검증에 실패하면 그 작품은 순서를 지킨 채 고정 문구(M5 문구)를 쓰고 응답의 `aiGenerated=false`, `messageCode`는 null이다. 모든 작품의 문구가 실패했을 때만 기존 안전 대체(M5, `aiGenerated=false`)다. 보충(D54)은 하지 않는다.
 
 **말풍선.** chat은 `RECOMMEND`이면서 `interpretation.intent=title_search`이고 카드가 있는 응답의 카드 위 문구를 "말씀하신 줄거리와 비슷한 작품을 찾았어요."로 조립한다(찾는 작품을 특정했다고 단정하지 않는다. 문구는 chat 소유). 0편은 기존 M1, 부족 안내와 `notice`를 붙이는 방식은 일반 추천과 같다.
 
@@ -314,7 +318,7 @@ execution은 단계별 운영 계측을 위한 확장 metadata이며 추천 판�
 
 안내 응답의 말풍선은 지금처럼 chat이 `messageCode`로 조립한다(찾기라고 다른 문구를 쓰지 않는다).
 
-**검증.** chat·recommend 계약 시험에 다음을 각각 넣는다: 줄거리 찾기 `RECOMMEND` 1·3편(`intent=title_search`, 찾기 말풍선)과 0편(M1), 제목만 말한 `title_search`(기존 `OUT_OF_SCOPE` + `TITLE_SEARCH_UNAVAILABLE`), 스위치 꺼짐(기존 응답), 찾기 뒤 "다른 3개 보기"(찾기 유지, 이미 보여 준 작품 제외)와 "예능 추천해줘"(일반 추천), 위 표의 안내 세 경로(①→② 시간 조건 해제 뒤 찾기 계속, 상한 초과·대상 불명 뒤 `previousChangeNotApplied`로 찾기 해석 복원), 스위치를 끈 뒤 저장된 찾기 해석이 이전 해석으로 와도 400이 아님.
+**검증.** chat·recommend 계약 시험에 다음을 각각 넣는다: 줄거리 찾기 `RECOMMEND` 1·3편(`intent=title_search`, 찾기 말풍선)과 0편(M1), 제목만 말한 `title_search`(기존 `OUT_OF_SCOPE` + `TITLE_SEARCH_UNAVAILABLE`), 스위치 꺼짐(기존 응답), 찾기 뒤 "다른 3개 보기"(찾기 유지, 이미 보여 준 작품 제외)와 "예능 추천해줘"(일반 추천), 위 표의 안내 세 경로(①→② 시간 조건 해제 뒤 찾기 계속, 상한 초과·대상 불명 뒤 `previousChangeNotApplied`로 찾기 해석 복원), 스위치를 끈 뒤 저장된 찾기 해석이 이전 해석으로 와도 400이 아님, OTT를 고른 회원이 그 OTT에 없는 작품을 찾음, `excludeWatched=true`인 화면에서 본 작품을 찾음(`effectiveConditions`에 `excludeWatched` 없음), 카드 문구 일부 실패(그 작품은 자리 유지·고정 문구·`aiGenerated=false`·`messageCode` null)와 전부 실패(M5).
 
 **적용 순서.** ① 이 계약 병합 → ② chat이 `RECOMMEND` + `intent=title_search`를 받고 찾기 말풍선을 조립하는 수신기 배포(그 전의 chat은 이 조합을 응답 계약 오류로 거절한다) → ③ recommend 배포(스위치 꺼짐) → ④ 모든 chat 인스턴스가 새 수신기인 것을 확인한 뒤 recommend 스위치를 켠다. 롤백은 recommend 스위치를 먼저 끈다. 이미 저장된 찾기 결과 행은 남으므로, 스위치를 끈 뒤 그 대화의 후속 요청은 `title_search`가 아닌 일반 해석으로 처리한다(recommend는 스위치가 꺼져 있으면 직전 해석의 `title_search`를 찾기 표시로 읽지 않는다).
 
