@@ -8,7 +8,7 @@
 
 추천하기로 판단하면 프런트가 자연스러운 틈에 말풍선을 띄운다. 개입하지 않기로 판단하면 화면에 아무것도 띄우지 않는다. 노출만으로 채팅 횟수를 차감하지 않는다. 회원이 말풍선에서 ‘지금은 괜찮아요’를 누르면 차감과 대화 생성 없이 말풍선을 닫고, 프런트가 발견 페이지로 안내하는 창을 띄운다. 회원이 ‘같이 골라보기’를 눌렀을 때 chat이 잔여 한도를 다시 확인하고 Agent 전용 API로 추천을 접수한다. 제안 ID의 만료·중복 방지로 같은 제안의 차감과 대화 생성을 한 번만 처리한다. 같은 방문의 판단 요청을 재전송해도 Gemini를 다시 호출하지 않고, 접수된 제안을 다시 눌렀다면 기존 요청·대화 ID와 상태를 반환한다. 여러 탭에서 같은 방문을 구분하는 규칙과 제안 ID의 형식·유효기간·동시 요청 규칙은 미확정이다.
 
-Agent 전용 API는 내부 query로 recommend의 기존 `CHAT` 계약을 호출한다. query는 정해진 문장 틀에 content가 돌려준 정확한 인물 이름 또는 recommend가 지원하는 23개 장르 이름을 넣어 만든다. 인물은 영화 감독·출연자 및 TV 출연자로 한정하며, 이 조건은 content의 `keywordEligible` 값으로 확인한다. `previousInterpretation: null`, `targetCount: 3`으로 요청하며 회원 온보딩 취향은 기존처럼 보낸다. 클릭 취향 요약은 검색 함수 v3 적용 이후에 반영한다. `GENRE` 요청은 쓰지 않는다. 내부 query에 행동 숫자나 다른 조건은 넣지 않는다. query 생성 주체와 content 장르 이름을 recommend의 23개 이름으로 바꾸는 대응표는 확정 전이다.
+Agent 전용 API는 내부 query로 recommend의 기존 `CHAT` 계약을 호출한다. query는 정해진 문장 틀에 content가 돌려준 정확한 인물 이름 또는 recommend가 지원하는 23개 장르 이름을 넣어 만든다. 인물은 영화 감독·출연자 및 TV 출연자로 한정하며, 이 조건은 content의 `keywordEligible` 값으로 확인한다. `previousInterpretation: null`, `targetCount: 3`으로 요청하며 회원 온보딩 취향은 기존처럼 보낸다. 클릭 취향 요약은 검색 함수 v3 적용 이후에 반영한다. `GENRE` 요청은 쓰지 않는다. 내부 query에 행동 숫자나 다른 조건은 넣지 않는다. content 장르 이름을 recommend의 23개 이름으로 바꾸는 대응표는 새 서비스가 갖고, 새 서비스는 장르 키워드를 23개 이름 중 하나로 돌려준다. chat은 받은 키워드를 바꾸지 않고 쓴다. query의 문장 틀은 확정 전이다.
 
 내부 query는 사용자 메시지·대화 제목·공개 이력 API에 노출하지 않는다. 새 대화에는 AI 추천 결과만 보여 준다. 첫 추천의 해석과 작품을 기존 추천 이력에 저장해 회원이 후속 요청을 하면 조건을 복원하고 이전 추천 작품을 제외한다. Agent 대화는 기존 채팅 목록에 일반 채팅 세션과 같은 형태로 한 개 추가한다. 정상 처리 후 프런트는 화면을 이동하지 않고, 보고 있던 화면 위의 모달(이하 Agent 결과 화면)에 추천 결과를 보여 준다. Agent 결과 화면에는 버튼이 두 개 있다. 회원이 ‘내가 찾고 있는 작품이 아니야’를 누르면 chat이 반환한 대화 ID의 일반 대화 화면으로 이동한다. 회원이 ‘더 다양한 컨텐츠 발견을 직접 해볼래’를 누르면 프런트가 발견 페이지로 안내하는 창을 띄운다. 어느 버튼을 누르든, 그리고 아무 버튼도 누르지 않고 닫아도, 이미 만든 새 대화와 차감한 채팅 1회는 유지한다. 회원당 대화 상한 10개에 Agent 대화도 포함한다. 10개라면 접수 전에 거절하고 기존 대화를 삭제한 뒤 재시도하도록 안내하며, 대화 생성·차감은 하지 않는다. 접수 성공 시 새 대화 생성과 채팅 1회 차감을 같은 트랜잭션에서 처리한다. 내부 query의 저장 형태와 첫 질문 없는 대화의 자동 제목 규칙 등 구현 상세는 계약 확정이 필요하다.
 
@@ -26,14 +26,84 @@ recommend는 최대 3편을 반환한다. 1~2편이면 일반 채팅과 동일�
 
 Agent 전용 API의 접수 응답은 `conversationId`와 `chatRequestId`를 함께 반환한다. 프런트는 `conversationId`를 일반 대화 화면으로 이동할 때 쓰고, `chatRequestId`로 기존 `GET /api/chat/v1/chat-requests/{chatRequestId}`를 호출해 그 추천 한 건의 진행 상태, 완료된 추천 카드와 근거, 오류를 받는다. 프런트는 접수 직후 Agent 결과 화면에 진행 상태를 보여 준다. 대화 이력 조회만으로는 결과가 아직 없는 상태와 요청 실패를 구분하기 어려우므로, Agent 결과 화면은 대화 이력 조회로 결과를 받지 않는다. 기존 채팅처럼 SSE를 함께 쓸지는 미확정이다. SSE를 쓰더라도 연결이 끊기면 같은 API로 복구한다.
 
+## 판단 요청과 응답
+
+chat은 `POST /internal/v1/dwell-judgments`(INT-AGENT-001)로 새 서비스에 판단을 요청한다. 헤더는 `X-Internal-Token`과 `X-Request-Id`이며, `X-Request-Id`는 호출 추적에 쓴다. 2026-12-11에 chat 담당이 경로와 필드 이름에 동의했다. 구현 전이다.
+
+요청
+
+```json
+{
+  "openedContents": [
+    { "contentId": "uuid", "source": "PERSON", "personId": "123" },
+    { "contentId": "uuid", "source": "SEARCH", "personId": null }
+  ],
+  "clickedPeople": [{ "personId": "123", "count": 2 }],
+  "searchCount": 3
+}
+```
+
+| 필드 | 뜻 |
+|---|---|
+| `openedContents` | 열어 본 작품. 연 순서대로 0~50개. 같은 작품은 한 번만 보낸다 |
+| `openedContents[].source` | 어디에서 열었는지. `SEARCH`(검색 결과), `PERSON`(인물 화면), `OTHER`(그 밖) |
+| `openedContents[].personId` | `source`가 `PERSON`이면 필수. 그 인물 화면의 인물 ID. 그 밖에는 `null` |
+| `clickedPeople` | 검색 결과에서 누른 인물과 누른 횟수. 0~20명 |
+| `searchCount` | 검색한 횟수. 0 이상의 정수 |
+
+회원 ID와 검색어 원문은 보내지 않는다. 개수의 상한(50, 20)은 임시값이다.
+
+응답 (200)
+
+```json
+{
+  "action": "RECOMMEND",
+  "keyword": { "type": "PERSON", "name": "강동원", "personId": "123" },
+  "reasonCode": "JUDGED",
+  "metadata": {
+    "promptVersion": "string",
+    "modelVersion": "string",
+    "execution": { "attempts": 1, "latencyMs": 820, "inputTokens": 640, "outputTokens": 28 }
+  }
+}
+```
+
+| 필드 | 뜻 |
+|---|---|
+| `action` | `RECOMMEND`(추천하기) 또는 `NONE`(개입하지 않기) |
+| `keyword` | `RECOMMEND`일 때만 있다. `NONE`이면 생략한다 |
+| `keyword.type` | `GENRE` 또는 `PERSON` |
+| `keyword.name` | `GENRE`이면 recommend가 지원하는 23개 장르 이름 중 하나. `PERSON`이면 content가 돌려준 인물 이름 |
+| `keyword.personId` | `PERSON`일 때만 있다 |
+| `reasonCode` | 아래 표 |
+| `metadata` | 서버 관측용이다. 판단의 입력으로 다시 보내지 않는다 |
+
+| `reasonCode` | 뜻 | `action` |
+|---|---|---|
+| `JUDGED` | 판단을 마쳤다 | `RECOMMEND` 또는 `NONE` |
+| `DISABLED` | 중단 스위치가 꺼져 있어 Gemini를 부르지 않았다 | `NONE` |
+| `CALL_LIMIT_EXCEEDED` | 파드의 하루 Gemini 호출 상한을 넘어 Gemini를 부르지 않았다 | `NONE` |
+| `CONTENT_FAILED` | content 조회가 실패했다 | `NONE` |
+| `LLM_RATE_LIMITED` | Gemini가 429를 돌려줬다 | `NONE` |
+| `LLM_FAILED` | Gemini 호출이 실패했거나 내부 마감을 넘겼다 | `NONE` |
+| `INVALID_OUTPUT` | Gemini의 출력이 형식 검사를 통과하지 못했다 | `NONE` |
+
+유효한 요청을 받았지만 판단을 마치지 못한 경우에도 200과 `action: NONE`을 돌려준다. chat은 `reasonCode`가 `JUDGED`인지로 정상적인 미개입과 판단 실패를 구분한다. 잘못된 요청은 400, 내부 인증 실패는 401이다. chat은 4xx·5xx·연결 실패·시간 초과이면 말풍선을 띄우지 않는다.
+
+`metadata.promptVersion`과 `metadata.modelVersion`은 항상 있다. `metadata.execution`은 Gemini를 한 번이라도 불렀을 때만 있고, `DISABLED`·`CALL_LIMIT_EXCEEDED`·`CONTENT_FAILED`에서는 생략한다. `execution`이 있으면 `attempts`와 `latencyMs`는 항상 있고, `inputTokens`와 `outputTokens`는 Gemini가 값을 돌려줬을 때만 있다.
+
+chat이 새 서비스를 호출해 응답을 받기까지의 제한은 5초(임시)다. 새 서비스의 content 조회와 Gemini 호출·재시도가 모두 이 안에 들어간다. 새 서비스의 내부 마감은 응답을 돌려줄 여유를 두어 4.5초(임시)로 한다. 회원이 ‘같이 골라보기’를 누른 뒤의 추천 요청에는 기존 15초 기한을 따로 적용한다.
+
+같은 방문의 재전송에서는 Gemini를 다시 호출하지 않는다. 새 서비스는 이전 판단을 저장하지 않는다. 방문을 구분하는 기준과 재전송을 막는 위치는 미확정이다.
+
 ## 새 서비스와 운영 계약
 
-새 서비스는 `/healthz`, `/readyz`, `/internal/bootstrap`, 포트 8080, Bearer 인증 지표 엔드포인트를 제공한다. `/readyz`는 앱 자신의 상태만 보고 Gemini·content의 상태는 보지 않는다. 내부 호출에 `X-Internal-Token`과 `X-Request-Id`를 사용한다. 자신이 호출한 Gemini만 남은 제한 시간 안에서 재시도한다. 기본 최대 3회·설정 최대 4회 규칙을 검토하되, 5초 임시 제한 안에서의 재시도 설정은 확정 전이다. Gemini 호출 상한과 환경변수 중단 스위치를 둔다. 동일 프로젝트의 분당 한도는 recommend와 공유하며 dev 시험은 추천 시험과 겹치지 않게 한다.
+새 서비스는 `/healthz`, `/readyz`, `/internal/bootstrap`, 포트 8080, Bearer 인증 지표 엔드포인트를 제공한다. `/readyz`는 앱 자신의 상태만 보고 Gemini·content의 상태는 보지 않는다. 내부 호출에 `X-Internal-Token`과 `X-Request-Id`를 사용한다. 자신이 호출한 Gemini만 남은 제한 시간 안에서 재시도한다. 기본 최대 3회·설정 최대 4회 규칙을 검토하되, 내부 마감 안에서의 재시도 설정은 확정 전이다. 회원당 하루 판단 횟수는 chat이 센다. 새 서비스는 파드 하나가 하루에 부를 수 있는 Gemini 호출의 총 상한과 중단 스위치를 환경변수로 둔다. 상한을 넘거나 스위치가 꺼져 있으면 Gemini를 부르지 않고 개입하지 않는다. 동일 프로젝트의 분당 한도는 recommend와 공유하며 dev 시험은 추천 시험과 겹치지 않게 한다.
 
-새 서비스는 추천하기로 판단하면 키워드 하나와 그 종류(장르 또는 인물)를 돌려준다. 개입하지 않기로 판단하면 키워드를 돌려주지 않는다. LLM은 키워드를 글자로 쓰지 않고, 이번 방문 기록에 있는 장르와 인물 가운데 하나를 ID로 고른다. 키워드 글자는 새 서비스의 코드가 그 ID로 찾아서 붙인다. LLM이 고른 ID가 방문 기록의 후보에 없으면 개입하지 않는다. Agent 결과 화면의 제목과 chat의 내부 query는 같은 키워드를 쓴다. 응답의 필드 이름은 미확정이다.
+새 서비스는 추천하기로 판단하면 키워드 하나와 그 종류(장르 또는 인물)를 돌려준다. 개입하지 않기로 판단하면 키워드를 돌려주지 않는다. LLM은 키워드를 글자로 쓰지 않고, 이번 방문 기록에 있는 장르와 인물 가운데 하나를 ID로 고른다. 키워드 글자는 새 서비스의 코드가 그 ID로 찾아서 붙인다. LLM이 고른 ID가 방문 기록의 후보에 없으면 개입하지 않는다. Agent 결과 화면의 제목과 chat의 내부 query는 같은 키워드를 쓴다. 요청과 응답의 형식은 ‘판단 요청과 응답’ 절에 있다.
 
 새 서비스는 content에서 두 가지를 조회한다. 열어 본 작품의 장르와 인물은 기존 `GET /api/content/v1/contents/{contentId}`와 `GET /api/content/v1/catalogs`로 얻는다. 회원이 누른 인물의 이름은 새 내부 API `GET /internal/v1/people`(INT-CONTENT-006)로 얻는다. 그래서 회원이 인물을 누르기만 하고 그 인물의 작품을 열지 않았어도 그 인물이 키워드가 될 수 있다. content가 돌려주지 않은 인물과 `keywordEligible`이 `false`인 인물은 키워드 후보에서 뺀다. content 조회가 실패하면 개입하지 않는다.
 
-CN 준비 범위는 ECR 저장소·게시 역할, 이미지 빌드·보안 검사, dev/prod gitops, chat → 새 서비스 및 새 서비스 → content 통신 허용, Gemini 키·내부 토큰·지표 토큰, 지표 수집·알림이다. 게시된 이미지 tag와 digest를 CN에 전달한다. Langfuse에서는 서비스·환경을 구분하고 방문 기록 원문 대신 숫자와 판단 결과만 남긴다.
+CN 준비 범위는 ECR 저장소·게시 역할, 이미지 빌드·보안 검사, dev/prod gitops, chat → 새 서비스 및 새 서비스 → content 통신 허용, Gemini 키·내부 토큰·지표 토큰, 지표 수집·알림이다. 게시된 이미지 tag와 digest를 CN에 전달한다. Langfuse는 로컬 실행과 평가에서만 쓰고 서버에는 키를 넣지 않는다. Langfuse에는 방문 기록 원문 대신 숫자와 판단 결과만 남긴다.
 
 새 서비스의 레포 이름은 `ureka-agent`다. 환경변수 목록, 이미지 계약과 도입 일정은 미확정이다. content의 INT-CONTENT-006은 새 서비스보다 먼저 배포한다. 12/14 prod 반영을 목표로 한다면 CN에 이미지 계약을 12/11까지 전달해야 한다. 12/14 반영 자체는 확정되지 않았다.
