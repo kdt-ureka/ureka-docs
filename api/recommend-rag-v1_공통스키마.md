@@ -95,7 +95,7 @@ PublicConditions의 허용 속성은 genreIds/situationIds/moodIds(UUID[]), minR
 | schemaVersion | literal interpretation-v1 |
 | intent | enum recommend, refine, clarify, title_search, out_of_scope |
 | filters | Filters (아래 표; {} 가능) |
-| semanticQuery | string 최대2000자; recommend/refine에서는 nonempty, clarify/title_search/out_of_scope는 빈 문자열 허용 |
+| semanticQuery | string 최대2000자; recommend/refine과 줄거리 찾기(`RECOMMEND`의 title_search, 5.2절)에서는 nonempty, clarify/out_of_scope와 그 밖의 title_search는 빈 문자열 허용 |
 | effectiveConditions | PublicConditions; {} 가능, 이번 요청에 확정 적용한 공개 조건 |
 | conditionSources | SourceMap; {} 가능 |
 
@@ -159,12 +159,12 @@ RecommendationItem은 contentId(UUID), reason(nonempty string) 두 속성을 가
 | aiGenerated | boolean; 고정대체 이유 하나라도 있으면 false | true (해석AI 되묻기) | false | false |
 | shortage | item<3이면 true, 3이면 false | false | false | false |
 | suggestedGenres | UUID[]; 계산 안 됐으면 []; null 금지 | [] | [] | [] |
-| interpretation | Interpretation, intent recommend/refine | Interpretation, intent clarify | Interpretation, intent out_of_scope 또는 title_search | Interpretation, intent recommend/refine. 조건 병합과 기존 정책 적용이 끝난 해석을 담고, 적용하지 않은 사유는 metadata.ignoredConditions에 둔다. 남아 있는 미지원 조건은 해석에 보존한다. `CONDITION_LIMIT_EXCEEDED`·`CONDITION_TARGET_UNSPECIFIED`는 이번 변경을 적용하지 않으므로 요청의 `previousInterpretation`과 같은 해석을 담고 `metadata.ignoredConditions`는 빈 배열이다(5.1절) |
+| interpretation | Interpretation, intent recommend/refine, 또는 줄거리 찾기의 title_search(5.2절) | Interpretation, intent clarify | Interpretation, intent out_of_scope 또는 title_search | Interpretation, intent recommend/refine. 조건 병합과 기존 정책 적용이 끝난 해석을 담고, 적용하지 않은 사유는 metadata.ignoredConditions에 둔다. 남아 있는 미지원 조건은 해석에 보존한다. `CONDITION_LIMIT_EXCEEDED`·`CONDITION_TARGET_UNSPECIFIED`는 이번 변경을 적용하지 않으므로 요청의 `previousInterpretation`과 같은 해석을 담고 `metadata.ignoredConditions`는 빈 배열이다(5.1절) |
 | metadata | Metadata | Metadata | Metadata | Metadata |
 
 CONDITION_NOTICE는 지원하지 않는 조건, 조건 개수·크기 상한 초과, 대상이 분명하지 않은 해제 요청 때문에 검색·작품 선택·이유 생성 없이 안내로 끝낸 정상 응답이다(HTTP 200). 검색을 거친 0건(RECOMMEND 0편, M1)과 다르며, requestKind=GENRE에서는 나오지 않는다. 자세한 규칙은 5.1절이다.
 
-TITLE_SEARCH responseType은 후속 예약이며 현행 응답에는 허용하지 않는다. intent=title_search는 OUT_OF_SCOPE + TITLE_SEARCH_UNAVAILABLE로 구분하며 검색0건(M1)으로 바꾸지 않는다. 0편도 정상 검색을 거친 RECOMMEND이며 해석 실패와 다르다.
+TITLE_SEARCH responseType은 후속 예약이며 현행 응답에는 허용하지 않는다. intent=title_search는 OUT_OF_SCOPE + TITLE_SEARCH_UNAVAILABLE로 구분하며 검색0건(M1)으로 바꾸지 않는다. 예외는 줄거리 설명으로 찾는 경우이며(5.2절, 스위치), 이때는 검색을 거친 RECOMMEND다. 0편도 정상 검색을 거친 RECOMMEND이며 해석 실패와 다르다.
 
 Metadata는 resultCount(정수0~3, RECOMMEND item 수와 일치/그외0), promptVersions(object: interpret/generate/backfill 각 nonempty string 또는 null), modelVersion(nonempty string), mappingVersion/policyVersion(nonempty string 또는 null), embeddingProfile(object 또는 null), mock(boolean), execution(object), ignoredConditions(array)를 필수로 가진다. 실행하지 않은 단계의 promptVersions는 null. 검색하지 않은 CLARIFY/OUT_OF_SCOPE/CONDITION_NOTICE의 mapping/policy/profile은 null이며, CONDITION_NOTICE의 execution에는 실행한 interpret만 넣는다(실행하지 않은 단계를 null 값으로 넣지 않는다).
 
@@ -172,7 +172,7 @@ execution은 단계별 운영 계측을 위한 확장 metadata이며 추천 판�
 
 ## 5.1 미지원 조건 안내 (CONDITION_NOTICE)
 
-**적용 범위:** CHAT 요청에서 해석 intent가 recommend 또는 refine일 때 검색 직전에만 적용한다. CLARIFY·OUT_OF_SCOPE·title_search는 기존 분기를 먼저 따르며(title_search는 referenceTitles가 있어도 TITLE_SEARCH_UNAVAILABLE), 정상 비검색 응답으로 끝나므로 이 절의 새 상한·미지원 안내 판정을 하지 않는다. 다만 기존 해석 검증(예: 고유 제목 101개나 해석 크기 초과 시 502)은 그대로 먼저 적용되고, 아래 `previousChangeNotApplied`의 대상 불명 예외도 유지한다. 유효한 `previousConditionNoticeCode`가 있는 후속 요청에서, 직전 CONDITION_NOTICE를 이어가는 조건 변경 없는 응답(예: "응", "다른 3편 추천해 줘")은 이전 조건을 유지한 refine으로 본다. 코드가 없으면 이 특수 처리를 하지 않고 기존 해석 분기를 따른다. `previousChangeNotApplied`가 있는 요청은 아래 "상한 초과와 대상 불명 안내"를 따르며, 이 요청에서는 짧은 동의나 대상이 분명하지 않은 해제에 한해 해석 intent가 `clarify`여도 `CONDITION_TARGET_UNSPECIFIED`가 먼저다. 해제 표현이 없는 일반 조건 추가는 대상 불명 응답만 내지 않고 아래의 보존·병합 규칙을 따른다. 명시적 재시작·제목 찾기·서비스 밖 요청은 기존 분기를 따른다.
+**적용 범위:** CHAT 요청에서 해석 intent가 recommend 또는 refine일 때 검색 직전에만 적용한다. CLARIFY·OUT_OF_SCOPE·title_search는 기존 분기를 먼저 따르며(title_search는 referenceTitles가 있어도 TITLE_SEARCH_UNAVAILABLE. 줄거리 찾기로 검색하는 title_search는 5.2절이며 이 절의 검색 전 판정을 recommend·refine과 같이 받는다), 정상 비검색 응답으로 끝나므로 이 절의 새 상한·미지원 안내 판정을 하지 않는다. 다만 기존 해석 검증(예: 고유 제목 101개나 해석 크기 초과 시 502)은 그대로 먼저 적용되고, 아래 `previousChangeNotApplied`의 대상 불명 예외도 유지한다. 유효한 `previousConditionNoticeCode`가 있는 후속 요청에서, 직전 CONDITION_NOTICE를 이어가는 조건 변경 없는 응답(예: "응", "다른 3편 추천해 줘")은 이전 조건을 유지한 refine으로 본다. 코드가 없으면 이 특수 처리를 하지 않고 기존 해석 분기를 따른다. `previousChangeNotApplied`가 있는 요청은 아래 "상한 초과와 대상 불명 안내"를 따르며, 이 요청에서는 짧은 동의나 대상이 분명하지 않은 해제에 한해 해석 intent가 `clarify`여도 `CONDITION_TARGET_UNSPECIFIED`가 먼저다. 해제 표현이 없는 일반 조건 추가는 대상 불명 응답만 내지 않고 아래의 보존·병합 규칙을 따른다. 명시적 재시작·제목 찾기·서비스 밖 요청은 기존 분기를 따른다.
 
 **처리 순서:** ① 조건 병합 → ② 기존 정책 적용(series/variety의 시간 조건 제거, SourceMap 정리, ignoredConditions 기록)과 중복 제거 → ③ 상한 검사(아래 "상한 초과와 대상 불명 안내") → ④ 미지원 조건 판정 → ⑤ 해당하면 CONDITION_NOTICE로 종료, 아니면 검색한다. 조건을 임의로 빼고 검색하지 않는다. 예외는 제외 칸 `countriesNone`·`languagesNone`뿐이다: 그 환경의 검색 함수가 해당 필터를 지원하지 않으면 ④의 미지원 조건으로 보지 않고, 해석과 `conditionSources`에는 그대로 둔 채 검색 입력에서만 뺀다(안내 없음, 3절). 같은 요청에 다른 미지원 조건이 남아 있으면 그 조건의 기존 안내를 그대로 따른다. 병합·정리 단계에서 목록을 100개로 자르거나 새 값을 덜어내지 않으며, 값을 잃지 않은 최종 조건으로 ③을 판정한다. 상한 검사와 값 보존은 이전 해석이 없거나 `clarify`인 경우에도 적용한다. 다만 `CONDITION_LIMIT_EXCEEDED` 안내는 유효한 recommend/refine 이전 해석이 있는 CHAT에서 현재 최종 intent가 recommend 또는 refine일 때만 반환한다. `previousChangeNotApplied`가 있는 요청의 대상 불명 판정은 새 조건 적용과 ③ 상한 검사보다 먼저 한다.
 
@@ -263,7 +263,7 @@ execution은 단계별 운영 계측을 위한 확장 metadata이며 추천 판�
 | series/variety + 시간 조건 | 기존 RECOMMEND(시간 조건 제거, TV_RUNTIME_UNAVAILABLE 기록, notice) |
 | 인물 조건으로 실제 검색한 결과가 0편 | 기존 RECOMMEND + [] + M1. 인물 조건을 풀지 않는다. chat은 M1 문구 뒤에 notice를 한 번만 붙이며(정책 안내도 있으면 M1 문구 → 인물 재요청 안내 → 적용된 정책 안내 순서로 각 문구를 한 번씩 표시한다), notice는 인물 이름이나 다른 조건을 바꿔 다시 요청해 보라는 취지로 쓰고(원인을 단정하지 않고 M1 문구를 되풀이하지 않는다) 비워 두지 않는다 |
 | 지원 조건으로 검색한 결과 0편 | 기존 RECOMMEND + [] + M1 |
-| title_search | 기존 OUT_OF_SCOPE + TITLE_SEARCH_UNAVAILABLE |
+| title_search | 기존 OUT_OF_SCOPE + TITLE_SEARCH_UNAVAILABLE. 줄거리 설명이 있고 스위치가 켜져 있으면 5.2절의 RECOMMEND |
 | DB가 UNSUPPORTED_FILTER 반환 | 정상 안내로 바꾸지 않는다. 안전망이며 어댑터와 DB의 계약 불일치로 기록한다. 서비스 오류 코드·HTTP는 별도로 정한다 |
 
 **적용 순서:** ① 공통 스키마 합의 → ② recommend가 `previousConditionNoticeCode`와 `previousChangeNotApplied`를 받을 수 있게 배포한다. 현재 recommend는 알 수 없는 필드를 400으로 거절하므로, 모든 운영 인스턴스가 새 필드를 받는 것을 확인한다(필드가 선택이라 새 recommend는 구 chat의 요청도 받는다). → ③ 양쪽이 준비된 것을 확인한 뒤 chat의 필드 전송을 켠다. 전송을 끈 chat 수신기(새 응답 검증·표시·저장) 배포는 이 순서와 독립적으로 먼저 할 수 있다. → ④ 같은 행 복원·전달 시험을 통과하고 구버전 응답 소비자가 더는 없음을 확인한다. → ⑤ recommend가 신규 응답 생성을 켠다. 롤백은 역순이다: recommend의 요청 파서를 구버전으로 되돌리기 전에 chat의 필드 전송을 끄고, chat 수신기를 구버전으로 되돌리기 전에 recommend의 신규 응답 생성을 끈다. 이미 저장된 안내는 롤백 뒤에도 남는다. 단 `CONDITION_LIMIT_EXCEEDED`·`CONDITION_TARGET_UNSPECIFIED`와 `previousChangeNotApplied`는 아래 순서로 끈다.
@@ -275,6 +275,35 @@ execution은 단계별 운영 계측을 위한 확장 metadata이며 추천 판�
 3. 모든 recommend 인스턴스에서 1단계가 적용된 것을 확인하고, 1단계 전에 시작해 새 안내를 저장할 수 있는 API·worker 작업(필드 없는 최초 초과 요청과 필드 있는 후속 요청 모두)이 끝났음을 확인한다. 그 뒤 최근 완료 응답이 두 새 안내인 대화와 관련 대기 요청(worker 스냅샷 포함)이 더는 없음을 다시 확인한 때만 chat의 전송·수신 규칙과 recommend의 두 코드 생성을 함께 종료한다. worker는 recommend 응답 수신과 완료 메시지 저장이 별도 단계이므로, 수신만 된 응답이 검사 뒤에 저장되면 보호가 필요한 이력이 다시 생긴다.
 
 3단계 전에는 chat의 복원 후보 제외·전송과 recommend의 필드 수신을 구버전으로 내리지 않는다. 새 코드를 모르는 구버전 chat은 `responseType=CONDITION_NOTICE` 행을 복원 후보로 읽어 새 행을 배제하지 못하므로 이 버전으로 내리는 것은 롤백 한계이며 대화 계속 규칙은 구현 PR에서 정한다.
+
+## 5.2 줄거리 찾기 (2026-12-11, docs #184, 구현 전)
+
+채팅에서 제목은 모르고 줄거리만 기억해 묻는 말("지금 형사랑 옛날 형사가 같은 무전기로 사건을 푸는 드라마 뭐였지?")을 검색해 기존 추천 카드로 답한다. 제목을 말해 정확히 찾는 기능(`TITLE_SEARCH` responseType)은 이 절의 범위가 아니며 후속 예약 그대로다. recommend 스위치로 켜고 끄며 기본은 꺼짐이다. 꺼져 있으면 `intent=title_search`는 지금처럼 `OUT_OF_SCOPE` + `TITLE_SEARCH_UNAVAILABLE`이다.
+
+**대상과 표시.** CHAT 요청의 최종 해석이 `intent=title_search`이고 줄거리 설명이 검색 문장(`semanticQuery`, nonempty)으로 정해진 경우다. 제목만 말해 검색 문장이 비어 있는 `title_search`는 지금처럼 `OUT_OF_SCOPE` + `TITLE_SEARCH_UNAVAILABLE`이다. 찾기로 처리한 응답은 `RECOMMEND`이고 해석의 `intent`는 `title_search`로 남긴다. 이 값이 "찾기 결과"의 표시이며, chat은 다음 요청에 이 해석을 `previousInterpretation`으로 그대로 보낸다(해석 객체에 칸을 더하지 않는다).
+
+**3편 고르는 기준.** 일반 추천과 다음만 다르다.
+
+| 항목 | 일반 추천 | 줄거리 찾기 |
+|---|---|---|
+| 검색 점수 | 0.85×의미 + 0.15×인지도 + 0.20×취향 | 0.85×의미 + 0.15×인지도. 취향 가산점은 쓰지 않는다(검색 함수에 취향을 비워 보낸다). 찾기는 사용자의 취향이 아니라 말한 작품을 찾는 일이다 |
+| 3편 구성 | 관련도 2 + 유명작 1(오케스트레이션 4절) | 관련도 순서 1~3위. 유명작 칸을 쓰지 않는다 |
+| 작품 선택 | 이유 생성 AI가 부적합 후보를 거절하고 D54로 보충 | AI가 후보를 다시 고르거나 거절하지 않는다(정답 작품이 순서와 다르게 빠지지 않게). 검색 순서 그대로 쓴다 |
+| 카드 문구(`reason`) | 추천 이유 | 사용자 설명과 맞는 점(예: "형사 둘이 무전기로 사건을 푸는 내용이에요"). 제공된 작품 사실만 쓰고 스포일러 검증은 같다 |
+
+필터(`is_adult` 제외, 사용자가 말한 매체·나라 등), 확정 제외(`excludedContentIds`)와 조건부 제외, 같은 collection 중복 제외, 5.1절의 검색 전 안내 판정은 일반 추천과 같다. 검색 결과가 0편이면 `RECOMMEND` + [] + M1이다. 카드 문구 생성이 실패하면 기존 안전 대체(고정 문구, M5, `aiGenerated=false`) 규칙을 따른다.
+
+**말풍선.** chat은 `RECOMMEND`이면서 `interpretation.intent=title_search`인 응답의 카드 위 문구를 찾기용 고정 문구로 조립한다(문구는 chat 소유, docs #184에서 정한다). 0편 M1, 부족 안내, `notice`를 붙이는 방식은 일반 추천과 같다.
+
+**후속 요청.** 직전 해석이 찾기 결과(`RECOMMEND` + `title_search`)일 때:
+
+| 이번 요청 | 처리 |
+|---|---|
+| 조건 그대로 다른 작품("다른 3개 보기"), 조건을 더해 좁힘("한국 드라마였던 것 같아"), 조건 해제 | 찾기 유지. 이번 해석의 `intent`도 `title_search`로 남기고 위 기준으로 고른다. 이 대화에서 이미 보여 준 작품은 확정 제외로 빠진다 |
+| 새 요청("예능 추천해줘"), 새로 시작("처음부터 다시") | 일반 추천으로 돌아간다(`intent` recommend) |
+| 다른 줄거리를 새로 설명 | 새 찾기(`title_search`, 이전 검색 문장을 잇지 않음) |
+
+**적용 순서.** ① 이 계약 병합 → ② chat이 `RECOMMEND` + `intent=title_search`를 받고 찾기 말풍선을 조립하는 수신기 배포(그 전의 chat은 이 조합을 응답 계약 오류로 거절한다) → ③ recommend 배포(스위치 꺼짐) → ④ 모든 chat 인스턴스가 새 수신기인 것을 확인한 뒤 recommend 스위치를 켠다. 롤백은 recommend 스위치를 먼저 끈다. 이미 저장된 찾기 결과 행은 남으므로, 스위치를 끈 뒤 그 대화의 후속 요청은 `title_search`가 아닌 일반 해석으로 처리한다(recommend는 스위치가 꺼져 있으면 직전 해석의 `title_search`를 찾기 표시로 읽지 않는다).
 
 ## 6. 예시와 검증 책임
 
