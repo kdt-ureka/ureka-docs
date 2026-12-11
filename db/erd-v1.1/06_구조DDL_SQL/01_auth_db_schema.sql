@@ -17,20 +17,27 @@ CREATE TABLE auth.accounts (
     email_verified_at TIMESTAMPTZ,
     status TEXT DEFAULT 'PENDING_SIGNUP' NOT NULL,
     auth_version BIGINT DEFAULT 1 NOT NULL,
+    kind TEXT DEFAULT 'MEMBER' NOT NULL,
+    name TEXT,
+    password_change_required BOOLEAN DEFAULT FALSE NOT NULL,
+    last_login_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     PRIMARY KEY (user_id),
     UNIQUE (provider, provider_subject),
     CHECK (provider IN ('LOCAL','GOOGLE','NAVER')),
-    CHECK (status IN ('PENDING_SIGNUP','ACTIVE','WITHDRAWING')),
+    CHECK (status IN ('PENDING_SIGNUP','ACTIVE','WITHDRAWING','DISABLED')),
     CHECK (auth_version > 0),
-    CHECK (provider <> 'LOCAL' OR (username IS NOT NULL AND email IS NOT NULL AND password_hash IS NOT NULL)),
+    CHECK (provider <> 'LOCAL' OR (username IS NOT NULL AND password_hash IS NOT NULL AND (kind = 'ADMIN' OR email IS NOT NULL))),
     CHECK (provider = 'LOCAL' OR (username IS NULL AND password_hash IS NULL)),
     CHECK (provider <> 'LOCAL' OR (username ~ '^[a-z0-9]{4,20}$' AND provider_subject = username)),
     CHECK (nickname IS NULL OR (char_length(nickname) BETWEEN 2 AND 10 AND nickname ~ '^[A-Za-z0-9가-힣]+$')),
-    CHECK (status <> 'ACTIVE' OR nickname IS NOT NULL),
-    CHECK (status <> 'ACTIVE' OR provider <> 'LOCAL' OR email_verified_at IS NOT NULL),
+    CHECK (status <> 'ACTIVE' OR kind = 'ADMIN' OR nickname IS NOT NULL),
+    CHECK (status <> 'ACTIVE' OR provider <> 'LOCAL' OR kind = 'ADMIN' OR email_verified_at IS NOT NULL),
     CHECK (char_length(btrim(provider_subject)) > 0),
+    CHECK (kind IN ('MEMBER','ADMIN')),
+    CHECK (kind <> 'MEMBER' OR (name IS NULL AND password_change_required = FALSE AND last_login_at IS NULL AND status <> 'DISABLED')),
+    CHECK (kind <> 'ADMIN' OR (provider = 'LOCAL' AND email IS NULL AND nickname IS NULL AND email_verified_at IS NULL AND name IS NOT NULL AND char_length(name) BETWEEN 1 AND 30 AND status IN ('ACTIVE','DISABLED'))),
     CHECK (updated_at >= created_at)
 );
 COMMENT ON COLUMN auth.accounts.user_id IS '로그인 수단별 별도 계정 ID / 일반 ERD v0.0.18 계승';
@@ -41,8 +48,12 @@ COMMENT ON COLUMN auth.accounts.email IS 'trim·소문자. 소셜은 제공되�
 COMMENT ON COLUMN auth.accounts.password_hash IS 'LOCAL 전용 해시. 소셜은 NULL / 일반 ERD v0.0.18 계승';
 COMMENT ON COLUMN auth.accounts.nickname IS 'NFC·2~10자. 소셜 가입 진행 중 NULL 허용 / 일반 ERD v0.0.18 계승';
 COMMENT ON COLUMN auth.accounts.email_verified_at IS '실제 확인한 시각만 저장. 소셜 여부로 임의 채우지 않음 / 일반 ERD v0.0.18 계승';
-COMMENT ON COLUMN auth.accounts.status IS 'PENDING_SIGNUP / ACTIVE / WITHDRAWING / 일반 ERD v0.0.18 계승';
+COMMENT ON COLUMN auth.accounts.status IS 'PENDING_SIGNUP / ACTIVE / WITHDRAWING / DISABLED(관리자 계정 꺼짐) / 일반 ERD v0.0.18 계승';
 COMMENT ON COLUMN auth.accounts.auth_version IS '계정 전체 차단/권한 상태의 단조 증가 버전, Redis 재구성 및 갱신 검증 기준 / 일반 ERD v0.0.18 계승';
+COMMENT ON COLUMN auth.accounts.kind IS 'MEMBER(회원) / ADMIN(관리자 전용 계정). 회원 기능은 MEMBER만 본다 / 관리자 전용 계정 (ADMIN-004~006)';
+COMMENT ON COLUMN auth.accounts.name IS '관리자 이름 1~30자. 회원은 NULL / 관리자 전용 계정 (ADMIN-004~006)';
+COMMENT ON COLUMN auth.accounts.password_change_required IS '임시 비밀번호로 만든 관리자 계정이면 TRUE. 비밀번호를 바꾸면 FALSE / 관리자 전용 계정 (ADMIN-004~006)';
+COMMENT ON COLUMN auth.accounts.last_login_at IS '관리자 로그인에 성공한 마지막 시각. 회원은 NULL / 관리자 전용 계정 (ADMIN-004~006)';
 COMMENT ON COLUMN auth.accounts.created_at IS '생성 시각 / 일반 ERD v0.0.18 계승';
 COMMENT ON COLUMN auth.accounts.updated_at IS '변경 시 서버 갱신 / 일반 ERD v0.0.18 계승';
 
@@ -169,10 +180,10 @@ CREATE TABLE auth.user_roles (
     user_id UUID NOT NULL,
     role TEXT NOT NULL,
     PRIMARY KEY (user_id, role),
-    CHECK (role IN ('USER','ADMIN'))
+    CHECK (role IN ('USER','ADMIN','SUPER_ADMIN'))
 );
 COMMENT ON COLUMN auth.user_roles.user_id IS '역할을 가진 회원 FK / 일반 ERD v0.0.18 계승';
-COMMENT ON COLUMN auth.user_roles.role IS 'USER / ADMIN / 일반 ERD v0.0.18 계승';
+COMMENT ON COLUMN auth.user_roles.role IS 'USER / ADMIN / SUPER_ADMIN / 일반 ERD v0.0.18 계승';
 
 -- 탈퇴 전체 진행 원장
 CREATE TABLE auth.withdrawal_requests (
