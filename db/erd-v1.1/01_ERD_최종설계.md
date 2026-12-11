@@ -1,6 +1,6 @@
 # 오늘한편 통합 ERD — 설계 최종 제출본 v1.1
 
-2026-11-06 · 57개 테이블 / 458개 속성 / 같은 DB FK 56개
+2026-11-06 · 57개 테이블 / 462개 속성 / 같은 DB FK 56개
 
 > v1.1 = v1.0 + AI팀 v0.0.21(대표 영상 컬럼화, 합성 임베딩 문자열 미저장). v1.0은 설계 이력 v0.0.21(채팅 한도·검색 집계 등)과 같은 내용이었다.
 
@@ -96,8 +96,12 @@ DB: `auth_db` · v0.0.18 전체 속성 계승 + 명시된 통합명 변경
 | password_hash | TEXT | Y | 명시 입력 | LOCAL 전용 해시. 소셜은 NULL |
 | nickname | TEXT | Y | 명시 입력 | NFC·2~10자. 소셜 가입 진행 중 NULL 허용 |
 | email_verified_at | TIMESTAMPTZ | Y | 명시 입력 | 실제 확인한 시각만 저장. 소셜 여부로 임의 채우지 않음 |
-| status | TEXT | N | PENDING_SIGNUP | PENDING_SIGNUP / ACTIVE / WITHDRAWING |
+| status | TEXT | N | PENDING_SIGNUP | PENDING_SIGNUP / ACTIVE / WITHDRAWING / DISABLED(관리자 계정 꺼짐) |
 | auth_version | BIGINT | N | 1 | 계정 전체 차단/권한 상태의 단조 증가 버전, Redis 재구성 및 갱신 검증 기준 |
+| kind | TEXT | N | MEMBER | MEMBER(회원) / ADMIN(관리자 전용 계정). 회원 기능은 MEMBER만 본다 |
+| name | TEXT | Y | 명시 입력 | 관리자 이름 1~30자. 회원은 NULL |
+| password_change_required | BOOLEAN | N | FALSE | 임시 비밀번호로 만든 관리자 계정이면 TRUE. 비밀번호를 바꾸면 FALSE |
+| last_login_at | TIMESTAMPTZ | Y | 명시 입력 | 관리자 로그인에 성공한 마지막 시각. 회원은 NULL |
 | created_at | TIMESTAMPTZ | N | CURRENT_TIMESTAMP | 생성 시각 |
 | updated_at | TIMESTAMPTZ | N | CURRENT_TIMESTAMP | 변경 시 서버 갱신 |
 
@@ -107,15 +111,18 @@ DB: `auth_db` · v0.0.18 전체 속성 계승 + 명시된 통합명 변경
 PRIMARY KEY (user_id)
 UNIQUE (provider, provider_subject)
 CHECK (provider IN ('LOCAL','GOOGLE','NAVER'))
-CHECK (status IN ('PENDING_SIGNUP','ACTIVE','WITHDRAWING'))
+CHECK (status IN ('PENDING_SIGNUP','ACTIVE','WITHDRAWING','DISABLED'))
 CHECK (auth_version > 0)
-CHECK (provider <> 'LOCAL' OR (username IS NOT NULL AND email IS NOT NULL AND password_hash IS NOT NULL))
+CHECK (provider <> 'LOCAL' OR (username IS NOT NULL AND password_hash IS NOT NULL AND (kind = 'ADMIN' OR email IS NOT NULL)))
 CHECK (provider = 'LOCAL' OR (username IS NULL AND password_hash IS NULL))
 CHECK (provider <> 'LOCAL' OR (username ~ '^[a-z0-9]{4,20}$' AND provider_subject = username))
 CHECK (nickname IS NULL OR (char_length(nickname) BETWEEN 2 AND 10 AND nickname ~ '^[A-Za-z0-9가-힣]+$'))
-CHECK (status <> 'ACTIVE' OR nickname IS NOT NULL)
-CHECK (status <> 'ACTIVE' OR provider <> 'LOCAL' OR email_verified_at IS NOT NULL)
+CHECK (status <> 'ACTIVE' OR kind = 'ADMIN' OR nickname IS NOT NULL)
+CHECK (status <> 'ACTIVE' OR provider <> 'LOCAL' OR kind = 'ADMIN' OR email_verified_at IS NOT NULL)
 CHECK (char_length(btrim(provider_subject)) > 0)
+CHECK (kind IN ('MEMBER','ADMIN'))
+CHECK (kind <> 'MEMBER' OR (name IS NULL AND password_change_required = FALSE AND last_login_at IS NULL AND status <> 'DISABLED'))
+CHECK (kind <> 'ADMIN' OR (provider = 'LOCAL' AND email IS NULL AND nickname IS NULL AND email_verified_at IS NULL AND name IS NOT NULL AND char_length(name) BETWEEN 1 AND 30 AND status IN ('ACTIVE','DISABLED')))
 CHECK (updated_at >= created_at)
 ```
 
@@ -133,6 +140,8 @@ CREATE UNIQUE INDEX accounts_nickname_uk ON auth.accounts(lower(nickname)) WHERE
 - PENDING_SIGNUP은 일반 회원 권한이 없다. 소셜 동일(provider,subject) 재진입은 같은 가입을 재개한다. 필수 동의·닉네임·자격 검증 후 ACTIVE 전환.
 - 계정 탈퇴 요청 커밋 시 WITHDRAWING·auth_version 증가. 별도 삭제가 완료될 때까지 최소 계정 상태 유지.
 - 일반 가입·이메일 인증의 4~20자/6자리/5분 등 원본 세부값은 기존 문서 계승 설계값이며 이번 작성으로 새 사용자 정책 승인으로 승격하지 않는다.
+- 관리자 전용 계정(kind=ADMIN)은 회원과 같은 표에 두되 이메일·닉네임이 없다. 회원 로그인·내 정보·복구는 kind=MEMBER 행만 본다. 아이디는 회원과 관리자를 합쳐 중복을 막는다.
+- 관리자 계정을 끄면(DISABLED) 그 계정의 리프레시 토큰을 모두 폐기한다. 본인 계정과 마지막 남은 활성 SUPER_ADMIN은 끄거나 지울 수 없다.
 
 ### auth.actors — 회원·비회원의 서비스 이용 주체
 
@@ -323,14 +332,14 @@ DB: `auth_db` · v0.0.18 전체 속성 계승 + 명시된 통합명 변경
 | 속성 | 자료형 | NULL | 기본값/생성 | 의미 |
 |---|---|---|---|---|
 | user_id | UUID | N | 명시 입력 | 역할을 가진 회원 FK |
-| role | TEXT | N | 명시 입력 | USER / ADMIN |
+| role | TEXT | N | 명시 입력 | USER / ADMIN / SUPER_ADMIN |
 
 **키·제약**
 
 ```sql
 PRIMARY KEY (user_id, role)
 FOREIGN KEY (user_id) REFERENCES auth.accounts(user_id) ON DELETE CASCADE
-CHECK (role IN ('USER','ADMIN'))
+CHECK (role IN ('USER','ADMIN','SUPER_ADMIN'))
 ```
 
 **추가 인덱스**
@@ -343,6 +352,7 @@ CHECK (role IN ('USER','ADMIN'))
 
 - 현재 역할 원본. 변경 시 accounts.auth_version과 역할 변경 이력을 같은 인증 DB 트랜잭션에서 갱신한다.
 - 다른 서비스는 인증 DB 행을 직접 잠그지 않으며 현재권한/폐기 검증 내부계약을 사용한다.
+- SUPER_ADMIN은 관리자 계정을 만들고 끄고 지울 수 있는 역할이다. SUPER_ADMIN인 계정은 ADMIN도 함께 가진다. 첫 SUPER_ADMIN은 API 없이 DB에 직접 넣는다.
 
 ### auth.withdrawal_requests — 탈퇴 전체 진행 원장
 
