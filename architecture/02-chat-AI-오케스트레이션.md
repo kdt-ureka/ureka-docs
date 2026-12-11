@@ -49,7 +49,7 @@ URL POST /internal/v1/recommendations는 유지한다. 새 contractVersion은 re
 | conditions/finalOverrides | 현재 공개 조건 필드와 동일 검증. 누락/빈배열/명시값을 보존. GENRE 선택 장르는 conditions.genreIds로 전달 |
 | previousInterpretation | null 또는 schemaVersion=interpretation-v1, intent, filters, semanticQuery, conditionSources, effectiveConditions를 가진 검증 상태. 최대32KiB UTF-8 JSON |
 | previousConditionNoticeCode | 선택. 이전 해석을 가져온 메시지가 같은 대화에서 가장 최근에 완료된 assistant 응답이면서 CONDITION_NOTICE일 때만 chat이 보내는 안내 코드(enum 4개). 생략 허용, 명시 null 불허. 규칙은 [공통 스키마](../api/recommend-rag-v1_공통스키마.md) 2절·5.1절 |
-| previousChangeNotApplied | 선택. 가장 최근에 완료된 assistant 응답이 상한 초과 안내(CONDITION_LIMIT_EXCEEDED) 또는 대상 불명 안내(CONDITION_TARGET_UNSPECIFIED)이고 그 앞의 유효한 이전 추천·수정 해석을 복원했을 때만 chat이 보내는 JSON boolean true. `previousConditionNoticeCode`와 함께 보내지 않는다. 규칙은 [공통 스키마](../api/recommend-rag-v1_공통스키마.md) 2절·5.1절 |
+| previousChangeNotApplied | 선택. 가장 최근에 완료된 assistant 응답이 상한 초과 안내(CONDITION_LIMIT_EXCEEDED) 또는 대상 불명 안내(CONDITION_TARGET_UNSPECIFIED)이고 그 앞의 유효한 이전 추천·수정 해석(줄거리 찾기 해석 포함, 공통 스키마 5.2절)을 복원했을 때만 chat이 보내는 JSON boolean true. `previousConditionNoticeCode`와 함께 보내지 않는다. 규칙은 [공통 스키마](../api/recommend-rag-v1_공통스키마.md) 2절·5.1절 |
 | excludedContentIds | 중복 없는 UUID. 이미 추천한 작품 같은 확정 제외(CHAT은 같은 대화에서 추천한 작품 전체, GENRE는 직전 성공 추천 다음 1회. 범위와 상한은 [공통 스키마](../api/recommend-rag-v1_공통스키마.md) 2절). 시청 이력이라는 사유만으로는 추가하지 않으며 시청 작품이라도 확정 제외 사유가 있으면 유지한다. watchedContentIds와 ID가 겹쳐도 되고 합집합으로 계산한다 |
 | watchedContentIds | 선택. chat 소유 시청 클릭 작품 ID(조건부 제외 후보). recommend가 최종 excludeWatched=true일 때만 적용. 두 목록의 합집합 최대1000, 전달 규칙은 [공통 스키마](../api/recommend-rag-v1_공통스키마.md) 2절 |
 | targetCount | 3 고정 |
