@@ -48,10 +48,12 @@ chat은 `POST /internal/v1/dwell-judgments`(INT-AGENT-001)로 새 서비스에 �
 | `openedContents` | 열어 본 작품. 연 순서대로 0~50개. 같은 작품은 한 번만 보낸다 |
 | `openedContents[].source` | 어디에서 열었는지. `SEARCH`(검색 결과), `PERSON`(인물 화면), `OTHER`(그 밖) |
 | `openedContents[].personId` | `source`가 `PERSON`이면 필수. 그 인물 화면의 인물 ID. 그 밖에는 `null` |
-| `clickedPeople` | 검색 결과에서 누른 인물과 누른 횟수. 0~20명 |
+| `clickedPeople` | 검색 결과에서 누른 인물과 누른 횟수. 0~20명. 같은 인물은 한 줄로 보내고 횟수는 `count`에 담는다 |
 | `searchCount` | 검색한 횟수. 0 이상의 정수 |
 
 회원 ID와 검색어 원문은 보내지 않는다. 개수의 상한(50, 20)은 임시값이다.
+
+인물 ID(`personId`)는 content의 인물 ID이고, 양의 정수를 글자로 적은 값이다(예: `"123"`). INT-CONTENT-006이 받는 형식과 같다. `count`는 1 이상의 정수다. 같은 작품이나 같은 인물이 두 번 들어 있는 요청, 형식이 다른 ID가 들어 있는 요청은 새 서비스가 400으로 거절한다.
 
 응답 (200)
 
