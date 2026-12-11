@@ -92,9 +92,9 @@ chat은 `POST /internal/v1/dwell-judgments`(INT-AGENT-001)로 새 서비스에 �
 
 `metadata.promptVersion`과 `metadata.modelVersion`은 항상 있다. `metadata.execution`은 Gemini를 한 번이라도 불렀을 때만 있고, `DISABLED`·`CALL_LIMIT_EXCEEDED`·`CONTENT_FAILED`에서는 생략한다. `execution`이 있으면 `attempts`와 `latencyMs`는 항상 있고, `inputTokens`와 `outputTokens`는 Gemini가 값을 돌려줬을 때만 있다.
 
-chat이 새 서비스를 호출해 응답을 받기까지의 제한은 5초(임시)다. 새 서비스의 content 조회와 Gemini 호출·재시도가 모두 이 안에 들어간다. 새 서비스의 내부 마감은 응답을 돌려줄 여유를 두어 4.5초(임시)로 한다. 회원이 ‘같이 골라보기’를 누른 뒤의 추천 요청에는 기존 15초 기한을 따로 적용한다.
+chat이 새 서비스를 호출해 응답을 받기까지의 제한은 5초(임시)다. 새 서비스의 content 조회와 Gemini 호출·재시도가 모두 이 안에 들어간다. 새 서비스의 내부 마감은 응답을 돌려줄 여유를 두어 4.5초로 한다(2026-12-11 chat 담당 동의). 회원이 ‘같이 골라보기’를 누른 뒤의 추천 요청에는 기존 15초 기한을 따로 적용한다.
 
-같은 방문의 재전송에서는 Gemini를 다시 호출하지 않는다. 새 서비스는 이전 판단을 저장하지 않는다. 방문을 구분하는 기준과 재전송을 막는 위치는 미확정이다.
+같은 방문의 판단 요청은 chat이 관리한다. 새 서비스는 이전 판단을 저장하지 않는다. 판단이 끝난 방문의 재전송에는 chat이 새 서비스를 호출하지 않고 저장한 결과(`RECOMMEND` 또는 `NONE`)를 반환한다. 첫 요청이 처리 중일 때도 chat이 새 서비스를 다시 호출하지 않는다. chat에서 시간 초과나 통신 오류가 난 방문은 `NONE`으로 마무리하고 재전송으로 다시 판단하지 않는다. 방문을 구분하는 기준은 미확정이다.
 
 ## 새 서비스와 운영 계약
 
