@@ -55,6 +55,7 @@ URL POST /internal/v1/recommendations는 유지한다. 새 contractVersion은 re
 | targetCount | 3 고정 |
 | preferences | 기존 genreIds/ottProviderIds/eraIds UUID 배열. 선택지 검증은 서비스 카탈로그 기준. 선택 속성 `countryCodes`(선호 국가, 구현 전 계약)는 [공통 스키마](../api/recommend-rag-v1_공통스키마.md) 2절 |
 | clickPreference | 선택(구현 전 계약). CHAT 요청에서만 chat이 보내는 회원 클릭 취향 요약. 형식·생략 규칙·배포 순서는 [공통 스키마](../api/recommend-rag-v1_공통스키마.md) 2절과 [클릭 취향 계약](../api/회원별_클릭_취향_계약.md) |
+| person | 선택(구현 전 계약, #191). 체류시간 Agent의 인물 추천에서만 chat이 보내는 인물 ID와 이름. recommend는 해석 AI가 뽑은 이름 대신 이 이름을 쓴다. 규칙과 배포 순서는 [공통 스키마](../api/recommend-rag-v1_공통스키마.md) 2절 |
 | 알 수 없는 필드/버전 | 400 COMMON_INVALID_INPUT. 응답 계약/의존성 오류는 502/503과 구분 |
 
 응답 예시:
