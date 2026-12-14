@@ -79,7 +79,7 @@ Agent 전용 API의 접수 응답은 `conversationId`와 `chatRequestId`를 함�
 ### 검색 함수 v3 입력과 근거
 
 - 감독 제한은 검색 v3에서 지원한다. recommend는 검색 입력을 만들 때 감독으로 지정된 인물 이름을 `filters.people`에서 빼고, `filters.person_credits`에 `{"person_id":"21684","role":"director"}`로 보낸다. 이름 조건으로 검색하는 다른 인물은 `people`에 둔다. 두 목록을 보내면 OR로 적용하고, 한쪽만 보내면 해당 조건만 적용한다.
-- v3 입력에서 `person_credits[].role`은 생략할 수 있다. 생략 시 같은 ID의 출연작 또는 영화 연출작을 대상으로 한다. **이 PR의 전환은 `DIRECTOR` 제안에 한정한다.** 역할 없는 Agent 인물 제안을 ID 검색으로 바꾸는 작업은 [#191 후속](https://github.com/kdt-ureka/ureka-docs/issues/191)으로 남기고, 그전까지 기존 이름 검색을 유지한다.
+- v3 입력에서 `person_credits[].role`은 생략할 수 있다. 생략 시 같은 ID의 출연작 또는 영화 연출작을 대상으로 한다. **이 PR의 전환은 `DIRECTOR` 제안에 한정한다.** 역할 없는 Agent 인물 제안을 ID 검색으로 바꾸는 작업은 [#191 후속](https://github.com/kdt-ureka/ureka-docs/issues/191)으로 남긴다. 역할 없는 인물의 ID 검색은 #191의 2단계에서 동명이인 작품이 섞이지 않고 출연작과 영화 연출작이 모두 검색되는지 검증한 뒤, 검증을 통과한 환경에서만 활성화한다. 활성화 전까지 기존 이름 검색을 유지한다.
 - `filter_evidence.person_credits`는 작품에서 실제로 일치한 요청 항목의 부분집합을 반환한다. `people`과 `person_credits`를 둘 다 요청했으면 두 근거 중 하나 이상이 있어야 하고, 한쪽만 요청했으면 해당 근거가 있어야 한다. recommend는 `applied_filters.person_credits`도 요청과 일치하는지 검사한다. 최종 검색 함수 스키마와 INT-CONTENT-006 편수 필드는 후속 계약 PR에 정리한다.
 - 후보 선택·보충·안전 대체는 동일한 검색 결과 안에서 처리한다. 감독만 요청했으면 해당 감독의 출연작이나 동명이인 작품이 들어오지 않아야 한다. 조건에 맞는 작품이 0편이면 기존 정상 0편(`M1`) 계약을 따른다.
 
