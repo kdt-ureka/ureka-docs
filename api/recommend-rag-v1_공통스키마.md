@@ -30,7 +30,7 @@
 | excludedContentIds | UUID[]; 이번 요청에서 제외가 **확정**된 작품(CHAT은 같은 대화에서 이미 추천한 작품, GENRE는 직전 성공 추천 등). 시청 이력이라는 사유만으로는 추가하지 않는다. 합집합 상한은 아래 절 |
 | watchedContentIds | UUID[]; **선택**, 생략하면 빈 배열과 같다. chat이 소유한 본인 시청 클릭 작품 ID(조건부 제외 후보). 합집합 상한은 아래 절 |
 | clickPreference | **선택** (구현 전 계약). CHAT 요청에서만 chat이 보내는 클릭 취향 요약이며, INT-CONTENT-005 응답을 그대로 담는다: `{version: literal click-pref-v1, clicks: [{contentId: UUID, weight: 1 이상 100 이하의 정수}] (0~30개, contentId 중복 없음), ignoredContentIds: UUID[] (0~200개, 중복 없음, `clicks`의 contentId와 겹치지 않음), computedAt: UTC 시각 문자열 `YYYY-MM-DDTHH:MM:SSZ`}`. 생략하면 클릭 취향이 없는 것으로 본다. 명시 null은 허용하지 않는다. chat은 `clicks`와 `ignoredContentIds`가 모두 비었을 때 생략한다. recommend는 두 목록이 모두 빈 요약을 받아도 거절하지 않고 생략과 같게 본다(검색 함수에는 어느 쪽이든 두 목록을 빈 배열로 넘기므로 결과가 같다, ureka-recommend#92). GENRE 요청에 있으면 400 `COMMON_INVALID_INPUT`이다. recommend는 값을 고치지 않고 검색 함수에 넘긴다(`version`과 `computedAt`은 함수 입력에 없으므로 넘기지 않는다). 검색 함수 v3([정의서](../db/erd-v1.1/18_검색함수_v3_인터페이스_정의서.md), ureka-docs#153)이 적용되기 전에는 받기만 하고 쓰지 않는다. recommend는 이 값을 저장하거나 로그에 남기지 않는다. **배포 순서**: ① content의 검색 함수 v3 → ② recommend가 이 필드를 받도록 배포하고 세 환경에서 확인 → ③ chat이 보내기 시작. recommend는 모르는 필드를 거절하므로, chat이 먼저 보내면 채팅 추천이 모두 실패한다. 이 순서를 바꾸지 않는다. 상세는 [클릭 취향 계약](회원별_클릭_취향_계약.md) |
-| person | **선택** (2026-12-14, #191, 구현 전 계약). 체류시간 Agent의 인물 추천에서만 chat이 보내는 정해진 인물 한 명: `{personId: string, name: string}`. 두 속성 모두 필수다. `personId`는 content의 인물 ID로, 양의 정수를 글자로 적은 값이다(`^[1-9][0-9]{0,17}$`). `name`은 content가 돌려준 인물 이름이며 nonempty·최대100자다. 규칙은 아래 "정해진 인물 전달" |
+| person | **선택** (2026-12-14, #191, 구현 전 계약). 체류시간 Agent의 인물 추천에서만 chat이 보내는 정해진 인물 한 명: `{personId: string, name: string}`. 두 속성 모두 필수다. `personId`는 content의 인물 ID로, 양의 정수를 글자로 적은 값이다(`^[1-9][0-9]{0,17}$`). `name`은 content가 돌려준 인물 이름이며 nonempty·최대100자이고 앞뒤에 공백이 없어야 한다. 규칙은 아래 "정해진 인물 전달" |
 | targetCount | 정수 literal 3 |
 
 chat은 기존 복원 규칙으로 `previousInterpretation`을 가져올 메시지를 선택한다. 선택한 메시지가 같은 대화에서 가장 최근에 완료된 assistant 응답이면서 `CONDITION_NOTICE`일 때만 그 메시지에서 함께 조회한 `previousConditionNoticeCode`를 보낸다. 가장 최근 완료 응답을 판단할 때는 `OUT_OF_SCOPE`처럼 이전 해석 복원 후보에서 제외하는 응답도 포함한다. 선택한 메시지 이후에 다른 assistant 응답이 완료됐다면 이전 해석은 그대로 전달하고 코드를 생략한다. 일반 추천·되묻기·`GENRE`·이전 해석 없음·코드가 없는 기존 이력에서도 코드를 생략하며, 다른 메시지의 코드를 찾아 결합하지 않는다.
@@ -51,7 +51,7 @@ PublicConditions의 허용 속성은 genreIds/situationIds/moodIds(UUID[]), minR
 
 ### 정해진 인물 전달 (2026-12-14, #191, 구현 전 계약)
 
-해석 AI가 query에 적힌 한글이 아닌 인물 이름을 한글로 바꿔 검색이 0편이 되는 일을 막는다. 일반 채팅에는 적용하지 않는다. 두 단계로 나누며, 이 절은 1단계의 계약이다.
+해석 AI가 query에 적힌 한글이 아닌 인물 이름을 한글로 바꿔 검색이 0편이 되는 일을 막는다. DB에 한글 이름이 없는 인물에서 생기는 문제다. 일반 채팅에는 적용하지 않는다. 두 단계로 나누며, 이 절은 1단계의 계약이다.
 
 | 단계 | 하는 일 | 바뀌는 곳 |
 |---|---|---|
@@ -64,7 +64,9 @@ PublicConditions의 허용 속성은 genreIds/situationIds/moodIds(UUID[]), minR
 - recommend는 `requestKind=GENRE`이거나 `previousInterpretation`이 null이 아닌 요청에 `person`이 있으면 `400 COMMON_INVALID_INPUT`으로 거절한다. 명시 null과 형식이 틀린 값도 같다.
 
 **recommend의 처리**
-- 해석의 intent가 recommend 또는 refine이면 `filters.people`을 `[person.name]`으로 정한다. 해석 AI가 뽑은 인물 이름은 쓰지 않는다. 이름은 번역하거나 고치지 않는다. 출처는 `CURRENT_TEXT`다.
+- 해석의 intent가 recommend 또는 refine이면 `filters.people`을 `[person.name]`으로 정한다. 해석 AI가 뽑은 인물 이름은 쓰지 않는다.
+- `person.name`은 번역, 글자 정규화(NFC), 공백 정리 없이 받은 그대로 `people`·`personRefs`·검색 입력에 쓴다. DB에 NFC가 아닌 이름이 있고 검색 함수는 글자를 정규화하지 않으므로, 바꾸면 0편이 된다. 앞뒤에 공백이 있는 `name`은 `400 COMMON_INVALID_INPUT`으로 거절한다. chat도 이름을 바꾸지 않고 저장해 보낸다.
+- `semanticQuery`는 해석 AI가 쓴 문장이라 바뀐 이름이 들어갈 수 있다. 1단계에서는 고치지 않는다. 인물 검색 조건에는 영향이 없다.
 - 같은 해석의 `filters.personRefs`에 받은 ID와 이름을 담는다(3절).
 - 되묻기나 범위 밖으로 해석되면 지금처럼 그 응답을 돌려준다.
 - 1단계의 검색은 지금처럼 이름으로 찾는다. 이름이 같은 다른 사람의 작품이 섞일 수 있다.
@@ -151,6 +153,8 @@ Filters는 다음 속성만 허용한다. 생략된 속성은 조건 없음이�
   - 인물 조건을 풀면("배우 조건은 빼줘") 이름과 ID를 함께 지운다.
   - 다른 인물로 바꾸면("송강호로 바꿔줘") 이전 ID를 지우고 새 인물은 이름으로만 찾는다.
   - 인물을 더하면 이전 인물의 ID는 유지하고, 더한 인물은 `people`에만 담는다.
+- 교체와 추가를 가르는 판단은 그 환경의 후속 해석을 따른다. recommend의 `FOLLOWUP_MARKS_ENABLED`가 꺼진 환경에서는 교체가 추가로 처리되어 이전 인물과 ID가 남고, 조건을 유지할 때 해석 AI가 다르게 쓴 이름이 `people`에 덧붙을 수 있다(기존 한계). 그래서 dev와 prod에서 Agent를 켜기 전에 이 스위치를 켠다.
+- `conditionSources`의 `filters.personRefs` 값은 `filters.people`과 같은 규칙을 따른다. 이번 요청의 `person`에서 받았으면 `CURRENT_TEXT`, 이전 값을 그대로 유지했으면 `PREVIOUS_INTERPRETATION`이다.
 
 제외 칸 `countriesNone`·`languagesNone` (2026-12-08, #160, 구현 전 계약):
 
@@ -370,6 +374,6 @@ execution은 단계별 운영 계측을 위한 확장 metadata이며 추천 판�
 
 변경 미적용 안내 뒤 요청의 해제·변경 판정(2026-12-07, docs#144, recommend 구현 뒤)은 다음을 각각 검증한다. 모두 `previousChangeNotApplied: true`인 요청이다: "연도 조건은 빼줘"는 연도만 풀고 다른 지원 조건·미지원 조건·직전 추천 제외를 유지한 뒤 상한과 미지원 조건을 다시 판정, TV 시간 안내가 남은 상태의 "시간 제한은 빼줘"는 시간만 풀고 검색 진행, "시간 제한은 빼고 코미디로"는 시간 해제와 코미디 추가를 모두 적용, "2010년 이후를 2020년 이후로 바꿔줘"는 연도 하한만 바꾸고 나머지 유지, 모델이 말하지 않은 조건의 값을 바꿔 내도 이전 값 유지, 대상을 말한 제외 추가는 해제가 아니라 제외 조건 추가, "그 조건은 빼줘"·"그 조건은 빼고 코미디로 추천해 줘"·"응"은 지금처럼 `CONDITION_TARGET_UNSPECIFIED`(이전 해석과 같음, 검색 호출 0회), 판정이 서지 않는 문장은 조건을 풀지 않고 `CONDITION_TARGET_UNSPECIFIED`. 구현 전에는 위 "구현 전 동작"의 사례(지원 조건을 이름으로 푸는 말의 보류)가 그대로 통과한다.
 
-정해진 인물 전달(2026-12-14, docs#191, 구현 전)은 다음을 각각 검증한다: 한글이 아닌 이름(`Tom Hanks`)이 `filters.people`과 검색 입력에 그대로 들어감, `person`이 없는 요청은 지금과 같은 결과, GENRE·이전 해석이 있는 요청·명시 null·형식이 틀린 ID의 400, 이전 해석의 조건 유지·해제·교체·추가에서 이름과 ID의 처리, chat이 `personRefs`를 저장해 다음 요청에 같은 값으로 돌려줌, `personId`가 없는 기존 제안은 `person` 없이 요청. 없는 ID는 1단계에서 확인하지 않으며 이름으로 검색한 결과를 따른다.
+정해진 인물 전달(2026-12-14, docs#191, 구현 전)은 다음을 각각 검증한다: DB에 한글 이름이 없는 인물(예: `Michael Paré`)의 이름이 `filters.people`·`personRefs`·검색 입력에 그대로 들어가고 그 인물의 작품을 찾음, NFC가 아닌 이름이 바뀌지 않음, 앞뒤에 공백이 있는 이름의 400, `person`이 없는 요청은 지금과 같은 결과, GENRE·이전 해석이 있는 요청·명시 null·형식이 틀린 ID의 400, 이전 해석의 조건 유지·해제·교체·추가에서 이름과 ID의 처리(`FOLLOWUP_MARKS_ENABLED`를 켠 환경), `conditionSources`의 `filters.personRefs` 값, chat이 `personRefs`를 저장해 다음 요청에 같은 값으로 돌려줌, `personId`가 없는 기존 제안은 `person` 없이 요청. 없는 ID는 1단계에서 확인하지 않으며 이름으로 검색한 결과를 따른다.
 
 content backend의 필터·후보·정규화 상세는 [검색확장 인계](../db/erd-v1.1/05_RAG_A안_검색확장_인계.md)의 외부 의존성이며 이 HTTP 스키마로 content 구현 수락을 대신하지 않는다.
