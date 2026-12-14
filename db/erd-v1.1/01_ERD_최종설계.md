@@ -1148,7 +1148,7 @@ CREATE INDEX catalog_search_daily_counts_idx_1 ON catalog.search_daily_counts (s
 **처리·삭제/시행 규칙**
 
 - 서비스 검색 기록을 일 단위로 집계한다. 사용자 식별자는 저장하지 않는다.
-- 통합 검색(API-CONTENT-003)에서 성공한 검색 가운데 `type`이 `all`(보내지 않은 경우 포함)이고 `cursor`가 없는 요청만 1회로 센다. 화면이 작품을 찾으려고 `type=content`로 부른 요청은 세지 않는다 (구현 전 계약, ureka-docs#192).
+- 통합 검색(API-CONTENT-003)에서 성공한 검색 가운데 `type`이 `all`(보내지 않은 경우 포함)이고 `cursor`가 없는 요청만 1회로 센다. 화면이 작품을 찾으려고 `type=content`로 부른 요청은 세지 않는다 (ureka-docs#192).
 
 ### catalog.subject_cleanup_receipts — 탈퇴·비회원 만료의 로컬 쓰기 차단 및 정리 확인
 
