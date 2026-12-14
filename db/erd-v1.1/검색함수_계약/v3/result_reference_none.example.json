@@ -36,6 +36,7 @@
         "media",
         "ott_provider_ids",
         "people",
+        "person_credits",
         "rating_max",
         "reference_titles",
         "release_date_ranges",

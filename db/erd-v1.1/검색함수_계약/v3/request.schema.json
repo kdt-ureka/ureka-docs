@@ -281,6 +281,31 @@
               "minItems": 1,
               "maxItems": 100,
               "uniqueItems": true
+            },
+            "person_credits": {
+              "description": "인물 ID와 역할. people과 함께 보내면 둘 중 하나라도 맞는 작품이 통과. role을 생략하면 출연작과 영화 연출작. 같은 person_id의 중복은 함수가 거절. v3 정의서 3.5절 (구현 전)",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "person_id": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]{0,17}$"
+                  },
+                  "role": {
+                    "enum": [
+                      "director"
+                    ]
+                  }
+                },
+                "required": [
+                  "person_id"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 1,
+              "maxItems": 100,
+              "uniqueItems": true
             }
           },
           "additionalProperties": false
