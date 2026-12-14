@@ -58,6 +58,8 @@ PublicConditions의 허용 속성은 genreIds/situationIds/moodIds(UUID[]), minR
 | 1단계 | 받은 이름을 그대로 검색 조건에 쓴다. ID는 해석에 담아 보관만 한다 | recommend, chat |
 | 2단계 (시점 미정) | ID로 검색해 이름이 같은 다른 사람의 작품을 섞지 않는다 | content 검색 함수, recommend |
 
+2단계의 첫 적용은 [Agent 감독 제안과 연출작 추천](체류시간_agent_계약_초안.md#agent-감독-제안과-연출작-추천-검토용-초안)에서 다룬다. 기존 `person`과 `filters.personRefs`에 선택 필드 `role: "DIRECTOR"`를 더하는 구현 전 계약이다. 역할 없는 Agent 인물 추천의 ID 검색은 #191의 2단계 후속에서 검증을 마친 환경부터 활성화한다.
+
 **보내는 조건**
 - chat은 Agent 제안의 키워드가 `PERSON`이고 제안에 `personId`가 저장돼 있을 때만 보낸다. query는 지금의 문장 틀 그대로 함께 보낸다.
 - `personId`가 없는 기존 제안, 장르 제안, 일반 채팅에서는 생략한다.
