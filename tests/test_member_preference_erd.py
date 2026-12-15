@@ -21,7 +21,7 @@ CONSTRAINTS = [
     "FOREIGN KEY (content_id) REFERENCES catalog.contents(content_id) ON DELETE CASCADE",
     "CHECK (char_length(event_id) BETWEEN 1 AND 128)",
     "CHECK (action IN ('DETAIL_VIEW', 'WATCH_CLICK', 'NOT_INTERESTED'))",
-    "CHECK (screen IN ('HOME', 'SEARCH', 'CONTENT_DETAIL', 'RECOMMENDATION', 'DIRECT'))",
+    "CHECK (screen IN ('HOME', 'SEARCH', 'CONTENT_DETAIL', 'RECOMMENDATION', 'DISCOVER', 'ARTICLE', 'SHORTS', 'DIRECT'))",
 ]
 INDEXES = [
     "CREATE UNIQUE INDEX member_preference_events_not_interested_idx ON catalog.member_preference_events "

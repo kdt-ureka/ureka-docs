@@ -711,7 +711,7 @@ CREATE TABLE catalog.member_preference_events (
     PRIMARY KEY (user_id, event_id),
     CHECK (char_length(event_id) BETWEEN 1 AND 128),
     CHECK (action IN ('DETAIL_VIEW', 'WATCH_CLICK', 'NOT_INTERESTED')),
-    CHECK (screen IN ('HOME', 'SEARCH', 'CONTENT_DETAIL', 'RECOMMENDATION', 'DIRECT'))
+    CHECK (screen IN ('HOME', 'SEARCH', 'CONTENT_DETAIL', 'RECOMMENDATION', 'DISCOVER', 'ARTICLE', 'SHORTS', 'DIRECT'))
 );
 
 ALTER TABLE catalog.preference_options ADD FOREIGN KEY (parent_option_id) REFERENCES catalog.preference_options(option_id) ON DELETE RESTRICT;

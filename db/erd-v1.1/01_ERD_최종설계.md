@@ -1612,7 +1612,7 @@ DB: `content_db` · [회원별 클릭 취향 DB 계약](회원별_클릭_취향_
 | event_id | TEXT | N | 명시 입력 | 상세 보기는 content가 만든 UUID 문자열, 보러 가기는 chat의 `idempotency_id`, 관심 없음은 chat이 저장 성공마다 발급한 UUID. 1~128자 |
 | content_id | UUID | N | 명시 입력 | 행동한 작품 ID |
 | action | TEXT | N | 명시 입력 | DETAIL_VIEW / WATCH_CLICK / NOT_INTERESTED |
-| screen | TEXT | N | 명시 입력 | HOME / SEARCH / CONTENT_DETAIL / RECOMMENDATION / DIRECT |
+| screen | TEXT | N | 명시 입력 | HOME / SEARCH / CONTENT_DETAIL / RECOMMENDATION / DISCOVER / ARTICLE / SHORTS / DIRECT |
 | occurred_at | TIMESTAMPTZ | N | 명시 입력 | 행동 시각. 관심 없음은 같은 작품의 알림 가운데 가장 최신 시각 |
 | created_at | TIMESTAMPTZ | N | CURRENT_TIMESTAMP | 저장 시각 |
 
@@ -1623,7 +1623,7 @@ PRIMARY KEY (user_id, event_id)
 FOREIGN KEY (content_id) REFERENCES catalog.contents(content_id) ON DELETE CASCADE
 CHECK (char_length(event_id) BETWEEN 1 AND 128)
 CHECK (action IN ('DETAIL_VIEW', 'WATCH_CLICK', 'NOT_INTERESTED'))
-CHECK (screen IN ('HOME', 'SEARCH', 'CONTENT_DETAIL', 'RECOMMENDATION', 'DIRECT'))
+CHECK (screen IN ('HOME', 'SEARCH', 'CONTENT_DETAIL', 'RECOMMENDATION', 'DISCOVER', 'ARTICLE', 'SHORTS', 'DIRECT'))
 ```
 
 **추가 인덱스**
