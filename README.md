@@ -43,7 +43,7 @@ Ureka(kdt-ureka) 서비스 전체가 함께 따르는 **공통 기준 문서**�
 | [requirements/](requirements/) | 요구사항 정의서, 미결정 사항 | **v1.0 확정** (2026-11-05) |
 | [api/](api/) | API 명세서, Validation 기준 | **v1.0 확정** (2026-11-05) |
 | [db/](db/) | ERD, 검색 함수 계약 | **v1.1** (v1.0 + AI팀 v0.0.21). v1.0·v0.0.19는 이력 |
-| [terms/](terms/) | 가입 약관 4개: [만 14세 이상](terms/만-14세-이상-확인.md), [서비스 이용약관](terms/서비스-이용약관.md), [개인정보 수집·이용](terms/개인정보-수집·이용-동의.md), [마케팅 수신](terms/마케팅-수신-동의.md) | 팀 확인 중 |
+| [terms/](terms/) | 가입 약관 4개: [만 14세 이상](terms/만-14세-이상-확인.md), [서비스 이용약관](terms/서비스-이용약관.md), [개인정보 수집·이용](terms/개인정보-수집·이용-동의.md), [마케팅 수신](terms/마케팅-수신-동의.md) · 푸터에 게시하는 [개인정보처리방침](terms/개인정보처리방침.md) | 팀 확인 중 |
 | [architecture/](architecture/) | MSA 구조, 기술 선정 | Phase 2 설계 + 기술선정 v1.0 |
 | [guides/](guides/) | 공통 가이드: [이슈·프로젝트 관리](guides/이슈와-프로젝트-관리.md), [개발 시작](guides/dev-start.md), [Docker](guides/ai-docker-guide.md), 로컬 실행: [MSA와 ureka-local](guides/MSA와-ureka-local.md), [로컬 도커](guides/로컬-도커-실행.md), [완전 로컬](guides/완전-로컬-실행.md) | |
 | [conventions/](conventions/) | 브랜치·커밋·PR 규칙, 코딩 컨벤션 | 코딩 컨벤션 v1.0 (Kotlin 컨벤션은 아직 없음) |
