@@ -2359,7 +2359,8 @@
         "CREATE INDEX catalog_search_daily_counts_idx_1 ON catalog.search_daily_counts (search_date, search_count DESC);"
       ],
       "rules": [
-        "서비스 검색 기록을 일 단위로 집계한다. 사용자 식별자는 저장하지 않는다."
+        "서비스 검색 기록을 일 단위로 집계한다. 사용자 식별자는 저장하지 않는다.",
+        "통합 검색(API-CONTENT-003)에서 성공한 검색 가운데 `type`이 `all`(보내지 않은 경우 포함)이고 `cursor`가 없는 요청만 1회로 센다. 화면이 작품을 찾으려고 `type=content`로 부른 요청은 세지 않는다 (ureka-docs#192)."
       ],
       "logical": [],
       "database": "content_db",
@@ -3579,7 +3580,7 @@
           "type": "TEXT",
           "required": "필수",
           "default": "명시 입력",
-          "description": "HOME / SEARCH / CONTENT_DETAIL / RECOMMENDATION / DIRECT",
+          "description": "HOME / SEARCH / CONTENT_DETAIL / RECOMMENDATION / DISCOVER / ARTICLE / SHORTS / DIRECT",
           "origin": "회원별 클릭 취향 DB 계약"
         },
         {
@@ -3604,7 +3605,7 @@
         "FOREIGN KEY (content_id) REFERENCES catalog.contents(content_id) ON DELETE CASCADE",
         "CHECK (char_length(event_id) BETWEEN 1 AND 128)",
         "CHECK (action IN ('DETAIL_VIEW', 'WATCH_CLICK', 'NOT_INTERESTED'))",
-        "CHECK (screen IN ('HOME', 'SEARCH', 'CONTENT_DETAIL', 'RECOMMENDATION', 'DIRECT'))"
+        "CHECK (screen IN ('HOME', 'SEARCH', 'CONTENT_DETAIL', 'RECOMMENDATION', 'DISCOVER', 'ARTICLE', 'SHORTS', 'DIRECT'))"
       ],
       "indexes": [
         "CREATE UNIQUE INDEX member_preference_events_not_interested_idx ON catalog.member_preference_events (user_id, content_id) WHERE action = 'NOT_INTERESTED';",

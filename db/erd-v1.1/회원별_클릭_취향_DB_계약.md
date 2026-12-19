@@ -2,7 +2,7 @@
 
 [API 계약](../../api/회원별_클릭_취향_계약.md)의 기록·요약에 적용한다. DB 간 직접 조회나 FK를 사용하지 않는다. 결정 경과는 ureka-docs#120, #152를 따른다.
 
-구현 상태 (2026-12-09): content_db의 표는 ureka-content `V29__member_preference_events.sql`로 만들었다(kdt-ureka/ureka-content#71). 통합 ERD의 [`catalog.member_preference_events`](01_ERD_최종설계.md) 절에도 같은 정의가 있다. chat_db는 바뀌는 표가 없다.
+구현 상태 (2026-12-09): content_db의 표는 ureka-content `V29__member_preference_events.sql`로 만들었다(kdt-ureka/ureka-content#71). 통합 ERD의 [`catalog.member_preference_events`](01_ERD_최종설계.md) 절에도 같은 정의가 있다. chat_db는 바뀌는 표가 없다. `screen`의 `DISCOVER`, `ARTICLE`, `SHORTS`는 구현 전이며, V29는 고치지 않고 새 마이그레이션에서 CHECK를 바꾼다.
 
 ## content_db
 
@@ -14,7 +14,7 @@
 | `event_id` | TEXT NOT NULL, 1~128자 | 상세 보기는 content가 만든 UUID 문자열, 보러 가기는 chat이 저장 때 발급한 `idempotency_id`, 관심 없음은 chat이 저장 성공마다 발급한 UUID |
 | `content_id` | UUID NOT NULL | `catalog.contents` 참조, 작품 영구 삭제 시 ON DELETE CASCADE |
 | `action` | TEXT NOT NULL | CHECK `DETAIL_VIEW`, `WATCH_CLICK`, `NOT_INTERESTED` |
-| `screen` | TEXT NOT NULL | CHECK `HOME`, `SEARCH`, `CONTENT_DETAIL`, `RECOMMENDATION`, `DIRECT` |
+| `screen` | TEXT NOT NULL | CHECK `HOME`, `SEARCH`, `CONTENT_DETAIL`, `RECOMMENDATION`, `DISCOVER`, `ARTICLE`, `SHORTS`, `DIRECT` |
 | `occurred_at` | TIMESTAMPTZ NOT NULL | 행동 시각 |
 | `created_at` | TIMESTAMPTZ NOT NULL DEFAULT now() | 저장 시각 |
 

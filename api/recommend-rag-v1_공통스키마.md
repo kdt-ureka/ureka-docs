@@ -12,7 +12,7 @@
 
 ## 2. 요청
 
-`watchedContentIds`, `clickPreference`, `previousConditionNoticeCode`, `previousChangeNotApplied`를 제외한 아래 필드는 모두 필수다. `watchedContentIds`는 선택이며 생략하면 빈 배열과 같고 명시 null은 허용하지 않는다. `clickPreference`는 선택이며 생략하면 클릭 취향이 없는 것으로 보고 명시 null은 허용하지 않는다(표 아래 설명). `previousConditionNoticeCode`와 `previousChangeNotApplied`는 생략을 허용하고 명시 null을 허용하지 않으며 규칙은 아래와 5.1절이다. 이 선택 필드들만 생략한 요청도 유효하다. 조건 객체 안의 개별 속성은 선택이다.
+`watchedContentIds`, `clickPreference`, `person`, `previousConditionNoticeCode`, `previousChangeNotApplied`를 제외한 아래 필드는 모두 필수다. `watchedContentIds`는 선택이며 생략하면 빈 배열과 같고 명시 null은 허용하지 않는다. `clickPreference`는 선택이며 생략하면 클릭 취향이 없는 것으로 보고 명시 null은 허용하지 않는다(표 아래 설명). `person`은 선택이며 생략하면 지금처럼 query에서 인물을 해석하고 명시 null은 허용하지 않는다(아래 "정해진 인물 전달"). `previousConditionNoticeCode`와 `previousChangeNotApplied`는 생략을 허용하고 명시 null을 허용하지 않으며 규칙은 아래와 5.1절이다. 이 선택 필드들만 생략한 요청도 유효하다. 조건 객체 안의 개별 속성은 선택이다.
 
 | 필드 | 타입·허용값 |
 |---|---|
@@ -21,7 +21,7 @@
 | deadlineAt | 위 마감 문자열 |
 | requestKind | enum CHAT, GENRE |
 | query | CHAT: nonempty string; GENRE: null |
-| preferences | {genreIds: UUID[], ottProviderIds: UUID[], eraIds: UUID[], countryCodes?: string[]}; 앞의 세 속성 필수. `countryCodes`(2026-12-08, #157, 구현 전 계약)는 선호 국가이며 **선택**이다: ISO 3166-1 대문자 2자, 0~100개, 중복 없음. 생략하면 `[]`와 같고 명시 null은 허용하지 않는다. recommend는 변환하지 않고 검색 함수 v3의 `preference.country_codes`로 넘긴다. `eraIds`는 검색 함수 v3이 쓰지 않지만, v2로 되돌아갈 때를 위해 chat은 저장된 값이나 `[]`를 계속 보낸다. 제외 국가는 `preferences`에 없다(질문으로만 받음). **배포 순서**: ① recommend가 이 필드를 받도록 배포하고, content의 API-CONTENT-001이 `countries`를 돌려주는지 환경마다 확인 → ② chat이 보내기 시작 (상세는 API 명세의 "선호 국가" 절). recommend는 모르는 필드를 거절하므로 이 순서를 바꾸지 않는다 |
+| preferences | {genreIds: UUID[], ottProviderIds: UUID[], eraIds: UUID[], countryCodes?: string[]}; 앞의 세 속성 필수. `countryCodes`(2026-12-08, #157)는 선호 국가이며 **선택**이다: ISO 3166-1 대문자 2자, 0~100개, 중복 없음. 생략하면 `[]`와 같고 명시 null은 허용하지 않는다. recommend는 변환하지 않고 검색 함수 v3의 `preference.country_codes`로 넘긴다. `eraIds`는 검색 함수 v3이 쓰지 않지만, v2로 되돌아갈 때를 위해 chat은 저장된 값이나 `[]`를 계속 보낸다. 제외 국가는 `preferences`에 없다(질문으로만 받음). **배포 순서**: ① recommend가 이 필드를 받도록 배포하고, content의 API-CONTENT-001이 `countries`를 돌려주는지 환경마다 확인 → ② chat이 보내기 시작 (상세는 API 명세의 "선호 국가" 절). recommend는 모르는 필드를 거절하므로 이 순서를 바꾸지 않는다 |
 | conditions | PublicConditions |
 | finalOverrides | PublicConditions |
 | previousInterpretation | Interpretation 또는 null |
@@ -29,7 +29,8 @@
 | previousChangeNotApplied | **선택**. 같은 대화에서 가장 최근에 완료된 assistant 응답이 `CONDITION_LIMIT_EXCEEDED` 또는 `CONDITION_TARGET_UNSPECIFIED`(5.1절)이고 그 앞의 적용된 해석을 `previousInterpretation`으로 복원했을 때만 chat이 보내는 JSON boolean `true`. `false`·명시 null·`true`가 아닌 값(`1`, `1.0`, 문자열 `"true"`)은 허용하지 않는다. `previousConditionNoticeCode`와 함께 보내지 않는다. 규칙은 아래와 5.1절 |
 | excludedContentIds | UUID[]; 이번 요청에서 제외가 **확정**된 작품(CHAT은 같은 대화에서 이미 추천한 작품, GENRE는 직전 성공 추천 등). 시청 이력이라는 사유만으로는 추가하지 않는다. 합집합 상한은 아래 절 |
 | watchedContentIds | UUID[]; **선택**, 생략하면 빈 배열과 같다. chat이 소유한 본인 시청 클릭 작품 ID(조건부 제외 후보). 합집합 상한은 아래 절 |
-| clickPreference | **선택** (구현 전 계약). CHAT 요청에서만 chat이 보내는 클릭 취향 요약이며, INT-CONTENT-005 응답을 그대로 담는다: `{version: literal click-pref-v1, clicks: [{contentId: UUID, weight: 1 이상 100 이하의 정수}] (0~30개, contentId 중복 없음), ignoredContentIds: UUID[] (0~200개, 중복 없음, `clicks`의 contentId와 겹치지 않음), computedAt: UTC 시각 문자열 `YYYY-MM-DDTHH:MM:SSZ`}`. 생략하면 클릭 취향이 없는 것으로 본다. 명시 null은 허용하지 않는다. chat은 `clicks`와 `ignoredContentIds`가 모두 비었을 때 생략한다. recommend는 두 목록이 모두 빈 요약을 받아도 거절하지 않고 생략과 같게 본다(검색 함수에는 어느 쪽이든 두 목록을 빈 배열로 넘기므로 결과가 같다, ureka-recommend#92). GENRE 요청에 있으면 400 `COMMON_INVALID_INPUT`이다. recommend는 값을 고치지 않고 검색 함수에 넘긴다(`version`과 `computedAt`은 함수 입력에 없으므로 넘기지 않는다). 검색 함수 v3([정의서](../db/erd-v1.1/18_검색함수_v3_인터페이스_정의서.md), ureka-docs#153)이 적용되기 전에는 받기만 하고 쓰지 않는다. recommend는 이 값을 저장하거나 로그에 남기지 않는다. **배포 순서**: ① content의 검색 함수 v3 → ② recommend가 이 필드를 받도록 배포하고 세 환경에서 확인 → ③ chat이 보내기 시작. recommend는 모르는 필드를 거절하므로, chat이 먼저 보내면 채팅 추천이 모두 실패한다. 이 순서를 바꾸지 않는다. 상세는 [클릭 취향 계약](회원별_클릭_취향_계약.md) |
+| clickPreference | **선택**. CHAT 요청에서만 chat이 보내는 클릭 취향 요약이며, INT-CONTENT-005 응답을 그대로 담는다: `{version: literal click-pref-v1, clicks: [{contentId: UUID, weight: 1 이상 100 이하의 정수}] (0~30개, contentId 중복 없음), ignoredContentIds: UUID[] (0~200개, 중복 없음, `clicks`의 contentId와 겹치지 않음), computedAt: UTC 시각 문자열 `YYYY-MM-DDTHH:MM:SSZ`}`. 생략하면 클릭 취향이 없는 것으로 본다. 명시 null은 허용하지 않는다. chat은 `clicks`와 `ignoredContentIds`가 모두 비었을 때 생략한다. recommend는 두 목록이 모두 빈 요약을 받아도 거절하지 않고 생략과 같게 본다(검색 함수에는 어느 쪽이든 두 목록을 빈 배열로 넘기므로 결과가 같다, ureka-recommend#92). GENRE 요청에 있으면 400 `COMMON_INVALID_INPUT`이다. recommend는 값을 고치지 않고 검색 함수에 넘긴다(`version`과 `computedAt`은 함수 입력에 없으므로 넘기지 않는다). 검색 함수 v3([정의서](../db/erd-v1.1/18_검색함수_v3_인터페이스_정의서.md), ureka-docs#153)이 적용되기 전에는 받기만 하고 쓰지 않는다. recommend는 이 값을 저장하거나 로그에 남기지 않는다. **배포 순서**: ① content의 검색 함수 v3 → ② recommend가 이 필드를 받도록 배포하고 세 환경에서 확인 → ③ chat이 보내기 시작. recommend는 모르는 필드를 거절하므로, chat이 먼저 보내면 채팅 추천이 모두 실패한다. 이 순서를 바꾸지 않는다. 상세는 [클릭 취향 계약](회원별_클릭_취향_계약.md) |
+| person | **선택** (2026-12-14, #191, 구현 전 계약). 체류시간 Agent의 인물 추천에서만 chat이 보내는 정해진 인물 한 명: `{personId: string, name: string}`. 두 속성 모두 필수다. `personId`는 content의 인물 ID로, 양의 정수를 글자로 적은 값이다(`^[1-9][0-9]{0,17}$`). `name`은 content가 돌려준 인물 이름이며 nonempty·최대100자이고 앞뒤에 공백이 없어야 한다. 선택 속성 `role`(2026-12-15, #191, 구현 전 계약)은 감독 제안일 때만 담으며 허용 값은 `DIRECTOR` 하나다. 명시 null과 다른 값은 허용하지 않는다. 규칙은 아래 "정해진 인물 전달" |
 | targetCount | 정수 literal 3 |
 
 chat은 기존 복원 규칙으로 `previousInterpretation`을 가져올 메시지를 선택한다. 선택한 메시지가 같은 대화에서 가장 최근에 완료된 assistant 응답이면서 `CONDITION_NOTICE`일 때만 그 메시지에서 함께 조회한 `previousConditionNoticeCode`를 보낸다. 가장 최근 완료 응답을 판단할 때는 `OUT_OF_SCOPE`처럼 이전 해석 복원 후보에서 제외하는 응답도 포함한다. 선택한 메시지 이후에 다른 assistant 응답이 완료됐다면 이전 해석은 그대로 전달하고 코드를 생략한다. 일반 추천·되묻기·`GENRE`·이전 해석 없음·코드가 없는 기존 이력에서도 코드를 생략하며, 다른 메시지의 코드를 찾아 결합하지 않는다.
@@ -47,6 +48,44 @@ chat은 `CONDITION_LIMIT_EXCEEDED`와 `CONDITION_TARGET_UNSPECIFIED` 응답을 `
 recommend는 `previousChangeNotApplied`가 있을 때 `requestKind=GENRE`, `previousInterpretation=null`, intent가 recommend 또는 refine이 아닌 이전 해석(줄거리 찾기 해석은 받는다, 5.2절), 명시 null·`false`·`true`가 아닌 값, `previousConditionNoticeCode`와의 동시 전송을 `400 COMMON_INVALID_INPUT`으로 거절한다. 값이 JSON boolean `true`인지는 입력 원문 기준으로 확인한다(숫자 `1`·`1.0`을 불린으로 변환해 받지 않는다). 이 필드가 있으면 이전 해석의 조건을 모두 보존하는 규칙은 5.1절이다.
 
 PublicConditions의 허용 속성은 genreIds/situationIds/moodIds(UUID[]), minRuntimeMinutes/maxRuntimeMinutes(정수0~600), excludeWatched(boolean)뿐이다. 이 객체의 속성에 명시 null은 허용하지 않는다. 최소/최대가 둘 다 있으면 min<=max. 누락은 유지·빈배열은 해제다. GENRE는 conditions.genreIds에 유효한 장르 UUID3개 이상을 포함한다. 최소 개수는 카탈로그/중복 검증 이후 센다. GENRE의 최종 유효 장르는 `finalOverrides.genreIds`가 있으면 그 목록, 생략하면 `conditions.genreIds`를 유지한 값이다(상황·기분만 최종 수정해도 장르는 유지한다). 이 개수가 3개 미만이면(빈 배열 포함) 실제 검색 경로에서 해석·임베딩·검색을 부르기 전에 400 `COMMON_INVALID_INPUT`으로 끝낸다. 화면 선택 목록의 3개 이상 규칙과 UUID·카탈로그 검증은 따로 적용하며, 중복·미등록 ID는 조용히 빼고 세지 않고 거절한다. 장르 조건 없이 검색으로 넘기지 않기 위해서다(recommend #55, 박준우 님 동의). 상황·기분은 조건 필터가 아니라 검색 문장에 쓰고, 응답의 `effectiveConditions`에도 남는다.
+
+### 정해진 인물 전달 (2026-12-14, #191, 구현 전 계약)
+
+해석 AI가 query에 적힌 한글이 아닌 인물 이름을 한글로 바꿔 검색이 0편이 되는 일을 막는다. DB에 한글 이름이 없는 인물에서 생기는 문제다. 일반 채팅에는 적용하지 않는다. 두 단계로 나누며, 이 절은 1단계의 계약이다.
+
+| 단계 | 하는 일 | 바뀌는 곳 |
+|---|---|---|
+| 1단계 | 받은 이름을 그대로 검색 조건에 쓴다. ID는 해석에 담아 보관만 한다 | recommend, chat |
+| 2단계 (시점 미정) | ID로 검색해 이름이 같은 다른 사람의 작품을 섞지 않는다 | content 검색 함수, recommend |
+
+2단계의 첫 적용은 [Agent 감독 제안과 연출작 추천](체류시간_agent_계약_초안.md#agent-감독-제안과-연출작-추천-검토용-초안)이다. 기존 `person`과 `filters.personRefs`에 선택 속성 `role: "DIRECTOR"`를 더하며, recommend가 지키는 규칙은 아래 "감독 역할 `role`"에 있다. 역할 없는 Agent 인물 추천의 ID 검색은 #191의 2단계 후속에서 검증을 마친 환경부터 활성화한다.
+
+**보내는 조건**
+- chat은 Agent 제안의 키워드가 `PERSON`이고 제안에 `personId`가 저장돼 있을 때만 보낸다. query는 지금의 문장 틀 그대로 함께 보낸다.
+- `personId`가 없는 기존 제안, 장르 제안, 일반 채팅에서는 생략한다.
+- recommend는 `requestKind=GENRE`이거나 `previousInterpretation`이 null이 아닌 요청에 `person`이 있으면 `400 COMMON_INVALID_INPUT`으로 거절한다. 명시 null과 형식이 틀린 값도 같다.
+
+**recommend의 처리**
+- 해석의 intent가 recommend 또는 refine이면 `filters.people`을 `[person.name]`으로 정한다. 해석 AI가 뽑은 인물 이름은 쓰지 않는다.
+- `person.name`은 번역, 글자 정규화(NFC), 공백 정리 없이 받은 그대로 `people`·`personRefs`·검색 입력에 쓴다. DB에 NFC가 아닌 이름이 있고 검색 함수는 글자를 정규화하지 않으므로, 바꾸면 0편이 된다. 앞뒤에 공백이 있는 `name`은 `400 COMMON_INVALID_INPUT`으로 거절한다. chat도 이름을 바꾸지 않고 저장해 보낸다.
+- `semanticQuery`는 해석 AI가 쓴 문장이라 바뀐 이름이 들어갈 수 있다. 1단계에서는 고치지 않는다. 인물 검색 조건에는 영향이 없다.
+- 같은 해석의 `filters.personRefs`에 받은 ID와 이름을 담는다(3절).
+- 되묻기나 범위 밖으로 해석되면 지금처럼 그 응답을 돌려준다.
+- 1단계의 검색은 지금처럼 이름으로 찾는다. 이름이 같은 다른 사람의 작품이 섞일 수 있다.
+- 0편이면 인물 조건으로 검색한 0편의 기존 규칙(5.1절)을 따른다.
+
+**감독 역할 `role`** (2026-12-15, #191, 구현 전 계약)
+
+Agent가 감독으로 제안한 인물은 그 인물이 연출한 영화만 추천한다. 검색 함수의 입력과 근거는 [검색 함수 v3 정의서 3.5절](../db/erd-v1.1/18_검색함수_v3_인터페이스_정의서.md)을 따른다.
+
+- chat은 저장한 제안에 감독 역할이 있을 때만 `person.role`을 담는다. 역할이 없는 인물 제안에서는 속성을 생략한다. query는 감독용 문장 틀로 보낸다([Agent 계약](체류시간_agent_계약_초안.md#agent-감독-제안과-연출작-추천-검토용-초안)).
+- recommend는 `role`이 없는 요청과 같이 `filters.people`을 `[person.name]`으로 정하고, `filters.personRefs`의 짝에 `role`을 함께 담는다(3절).
+- 검색 입력을 만들 때만 다르게 한다. `role`이 있는 짝의 이름은 검색 입력의 `people`에서 빼고, `person_credits`에 `{"person_id": personId, "role": "director"}`로 보낸다. 이름도 함께 보내면 그 인물이 출연만 한 작품과 이름이 같은 다른 사람의 작품이 섞인다. 이름을 빼고 남는 이름이 없으면 검색 입력의 `people`을 생략한다(검색 함수는 빈 배열을 거절한다). `role`이 없는 짝과 ID를 모르는 인물은 지금처럼 이름으로 찾는다. 둘이 함께 있으면 어느 한쪽이라도 맞는 작품이 후보가 된다.
+- 작품 선택·보충·안전 대체는 이 검색 결과 안에서만 한다. 0편이면 인물 조건으로 검색한 0편의 기존 규칙(5.1절)을 따른다. 안내 문구의 인물 이름은 해석의 `people`에서 읽는다.
+- **지원하지 않는 환경:** 그 환경의 검색 함수가 `person_credits`를 지원한다고 확인되지 않았으면(검색 함수가 v3이 아니거나 준비 점검에서 이 조건 이름을 받지 못함), recommend는 감독 조건만 빼고 검색하거나 이름 검색으로 바꾸지 않는다. 감독이 연출하지 않은 작품이 추천될 수 있기 때문이다. `503 COMMON_SERVICE_UNAVAILABLE`로 끝낸다. 요청에 `person.role`이 있으면 해석 AI를 부르기 전에 끝내고, 후속 요청은 해석을 마친 뒤 `role`이 있는 짝이 남아 있을 때 검색 없이 끝낸다. chat은 기존 503 실패·차감 규칙을 따른다. 그래서 감독 제안은 이 조건을 지원하는 환경에서만 켠다.
+- 배포 순서는 위와 같다: recommend가 `role`을 받도록 먼저 배포하고 환경마다 확인한 뒤에 chat이 보낸다. `role`이 없는 요청과 해석은 이 변경 전과 같다.
+
+**배포 순서**: ① recommend가 요청의 `person`과 해석의 `personRefs`를 받도록 배포하고 환경마다 확인 → ② chat이 `personRefs`를 검증·저장하고 `person`을 보내도록 배포. 두 서비스는 모르는 필드를 거절하므로 이 순서를 바꾸지 않는다. recommend는 요청에 `person`이 있거나 이전 해석에 `personRefs`가 있을 때만 `personRefs`를 돌려준다. 그래서 ①만 배포된 동안 기존 chat의 요청은 영향을 받지 않는다. **되돌릴 때**는 chat이 `person`을 보내는 것부터 멈춘다. `personRefs`가 저장된 대화가 남아 있으므로, 두 서비스를 이 칸을 모르는 버전으로 되돌리면 그 대화의 다음 요청이 실패한다.
 
 ### 시청 제외와 시청 목록 전달
 
@@ -115,7 +154,26 @@ Filters는 다음 속성만 허용한다. 생략된 속성은 조건 없음이�
 | releaseYearMin, releaseYearMax | 정수1~9999; min<=max |
 | seasonsMin, seasonsMax, episodesMin, episodesMax | 0 이상 정수; 같은 단위 min<=max |
 | people, referenceTitles, excludeTitles | nonempty string 배열; 실제 인물·제목 매칭은 지원 backend에서만 수행. 기준 작품과 제외 제목은 검색 함수가 작품으로 정한다(검색 함수 v2 정의서 3.5절, 2026-12-01). 정한 작품의 UUID는 Interpretation에 넣지 않는다 |
+| personRefs | (2026-12-14, #191, 구현 전 계약) `people` 가운데 ID를 아는 인물. `{personId: string, name: string, role?: "DIRECTOR"}` 배열, 1~100개. 속성의 형식은 2절의 `person`과 같다. `role`(2026-12-15, #191, 구현 전 계약)은 감독으로 제안된 인물에만 있다. 아래 규칙을 따른다 |
 | scopeNote | enum episode (시즌/회차 자체 추천 미지원); 해당없음은 생략 |
+
+인물 ID 칸 `personRefs` (2026-12-14, #191, 구현 전 계약):
+
+- recommend만 만든다. chat은 값을 고치지 않고 저장했다가 다음 요청의 `previousInterpretation`으로 돌려준다.
+- 각 `name`은 같은 해석의 `people`에 같은 글자로 있어야 한다. `personId`와 `name`은 각각 중복하지 않는다. 담을 인물이 없으면 빈 배열 대신 속성을 생략하고 `conditionSources`의 그 키도 지운다.
+- 후속 요청에서 유지할지 풀지는 recommend가 정한다.
+  - 인물 조건을 유지하면("다른 거 보여줘") 이전 해석의 이름과 ID를 글자 그대로 유지한다. 해석 AI가 이름을 다시 바꿔 써도 이전 값을 쓴다.
+  - 인물 조건을 풀면("배우 조건은 빼줘") 이름과 ID를 함께 지운다.
+  - 다른 인물로 바꾸면("송강호로 바꿔줘") 이전 ID를 지우고 새 인물은 이름으로만 찾는다.
+  - 인물을 더하면 이전 인물의 ID는 유지하고, 더한 인물은 `people`에만 담는다.
+- 유지·교체·추가를 가르는 판단은 그 환경의 후속 해석을 따른다. recommend의 `FOLLOWUP_MARKS_ENABLED`가 켜진 환경에서는 이번 질문이 건드리지 않은 인물을 코드가 이전 값 그대로 이어받아 위 네 규칙을 지킨다. 꺼진 환경에서는 해석 AI가 조건 전체를 다시 쓰고 그 결과를 따른다(기존 한계). 인물 조건을 유지하는 질문에서 AI가 이름을 빠뜨리거나 다르게 쓰면 이전 이름과 ID가 함께 사라진다. 미지원 조건 안내나 상한 초과·대상 불명 안내(5.1절) 바로 뒤의 질문에서만 이전 인물을 되돌리는데, 이때는 AI가 다르게 쓴 이름이 `people`에 덧붙고 교체도 추가로 처리되어 이전 인물과 ID가 남는다. 그래서 dev와 prod에서 Agent의 실제 판단을 켜기(`MOCK_MODE=false`) 전에 이 스위치를 켠다. 정해진 응답으로 연결만 확인하는 시험 모드(`MOCK_MODE=true`)는 이 스위치를 기다리지 않는다. 시험 모드는 dev에서만 쓴다.
+- 감독 역할 `role`(2026-12-15, #191, 구현 전 계약)은 짝의 일부다. 따로 유지하거나 풀지 않는다.
+  - 인물 조건을 유지하면 이름·ID와 함께 `role`도 그대로 유지하고, 다음 검색도 그 인물이 연출한 영화로 좁힌다.
+  - 인물 조건을 풀거나 다른 인물로 바꾸거나 새 추천을 시작하면 짝과 함께 `role`도 지운다.
+  - 인물을 더하면 감독은 ID와 역할로, 더한 인물은 이름으로 찾고, 어느 한쪽이라도 맞는 작품이 후보가 된다(2절).
+  - 인물은 그대로 두고 역할만 바꾸는 요청("출연작도 보여줘")은 지원하지 않는다(알려진 한계). 해석은 역할을 조건으로 다루지 않으므로 감독 조건을 그대로 유지하고, 따로 안내하지 않는다. 출연작을 보려면 새 추천을 시작해야 한다.
+  - 위 유지 규칙도 `FOLLOWUP_MARKS_ENABLED`가 켜진 환경에서만 보장한다.
+- `conditionSources`의 `filters.personRefs` 값은 `filters.people`과 같은 규칙을 따른다. 이번 요청의 `person`에서 받았으면 `CURRENT_TEXT`, 이전 값을 그대로 유지했으면 `PREVIOUS_INTERPRETATION`이다.
 
 제외 칸 `countriesNone`·`languagesNone` (2026-12-08, #160, 구현 전 계약):
 
@@ -280,7 +338,7 @@ execution은 단계별 운영 계측을 위한 확장 metadata이며 추천 판�
 
 채팅에서 제목은 모르고 줄거리만 기억해 묻는 말("지금 형사랑 옛날 형사가 같은 무전기로 사건을 푸는 드라마 뭐였지?")을 검색해 기존 추천 카드로 답한다. 제목을 말해 정확히 찾는 기능(`TITLE_SEARCH` responseType)은 이 절의 범위가 아니며 후속 예약 그대로다. recommend 스위치로 켜고 끄며 기본은 꺼짐이다. 꺼져 있으면 `intent=title_search`는 지금처럼 `OUT_OF_SCOPE` + `TITLE_SEARCH_UNAVAILABLE`이다.
 
-**대상과 표시.** CHAT 요청의 최종 해석이 `intent=title_search`이고 줄거리 설명이 검색 문장(`semanticQuery`, nonempty)으로 정해진 경우다. 제목만 말해 검색 문장이 비어 있는 `title_search`는 지금처럼 `OUT_OF_SCOPE` + `TITLE_SEARCH_UNAVAILABLE`이다. 찾기로 처리한 응답은 `RECOMMEND`이고 해석의 `intent`는 `title_search`로 남긴다. 이 값이 "찾기 결과"의 표시이며, chat은 다음 요청에 이 해석을 `previousInterpretation`으로 그대로 보낸다(해석 객체에 칸을 더하지 않는다).
+**대상과 표시.** CHAT 요청의 최종 해석이 `intent=title_search`이고 줄거리 설명이 검색 문장(`semanticQuery`, nonempty)으로 정해진 경우다. 제목만 말해 검색 문장이 비어 있는 `title_search`는 지금처럼 `OUT_OF_SCOPE` + `TITLE_SEARCH_UNAVAILABLE`이다. 제목으로 찾는지 줄거리로 찾는지는 recommend의 해석이 정한다(해석 모델이 둘 중 하나를 직접 고르고, 제목으로 찾는 요청이면 recommend가 검색 문장을 비운다. chat이 받는 응답 모양은 같다). 찾기로 처리한 응답은 `RECOMMEND`이고 해석의 `intent`는 `title_search`로 남긴다. 이 값이 "찾기 결과"의 표시이며, chat은 다음 요청에 이 해석을 `previousInterpretation`으로 그대로 보낸다(해석 객체에 칸을 더하지 않는다).
 
 **3편 고르는 기준.** 일반 추천과 다음만 다르다.
 
@@ -293,7 +351,7 @@ execution은 단계별 운영 계측을 위한 확장 metadata이며 추천 판�
 | 작품 선택 | 이유 생성 AI가 부적합 후보를 거절하고 D54로 보충 | AI가 후보를 다시 고르거나 거절하지 않는다(정답 작품이 순서와 다르게 빠지지 않게). 검색 순서 그대로 쓴다 |
 | 카드 문구(`reason`) | 추천 이유 | 사용자 설명과 맞는 점(예: "형사 둘이 무전기로 사건을 푸는 내용이에요"). 제공된 작품 사실만 쓰고 스포일러 검증은 같다 |
 
-사용자가 말한 조건의 필터(`is_adult` 제외, 매체·나라·연도 등), 확정 제외(`excludedContentIds`, 이 대화에서 이미 보여 준 작품 포함), 같은 collection 중복 제외, 5.1절의 검색 전 안내 판정은 일반 추천과 같다. 검색 결과가 0편이면 `RECOMMEND` + [] + M1이다. 다만 찾기 해석에는 `referenceTitles`를 두지 않는다. 찾기에서 제목은 "○○ 같은" 기준 작품이 아니라 찾는 작품 자신이라, 기준 작품으로 검색하면 그 작품이 결과에서 빠지기 때문이다(해석이 제목을 적었어도 recommend가 지운다). 사용자가 기억하는 이야기 속 배경(시대·장소)은 제작 나라·공개 연도 필터로 쓰지 않고 검색 문장에만 둔다. 제작 조건을 직접 말했을 때("한국 드라마였는데")만 필터다.
+사용자가 말한 조건의 필터(`is_adult` 제외, 매체·나라·연도 등), 확정 제외(`excludedContentIds`, 이 대화에서 이미 보여 준 작품 포함), 같은 collection 중복 제외, 5.1절의 검색 전 안내 판정은 일반 추천과 같다. 검색 결과가 0편이면 `RECOMMEND` + [] + M1이다. 다만 찾기 해석에는 `referenceTitles`를 두지 않는다. 찾기에서 제목은 "○○ 같은" 기준 작품이 아니라 찾는 작품 자신이라, 기준 작품으로 검색하면 그 작품이 결과에서 빠지기 때문이다(해석이 제목을 적었어도 recommend가 지운다). 사용자가 기억하는 이야기 속 배경(시대·장소)은 제작 나라·공개 연도 필터로 쓰지 않고 검색 문장에만 둔다. 제작 조건을 직접 말했을 때("한국 드라마였는데")만 필터다. 알려진 한계(2026-12-13 확인): 장소 배경("일본 동네로 간")은 필터로 쓰지 않지만, 시대 표현("90년대 회사 다니는")은 해석이 공개 연도 필터로 읽는 경우가 있어 그 작품이 후보에서 빠질 수 있다.
 
 카드 문구는 작품을 빼거나 바꾸는 데 쓰지 않는다. 일부 작품의 문구만 생성·검증에 실패하면 그 작품은 순서를 지킨 채 고정 문구(M5 문구)를 쓰고 응답의 `aiGenerated=false`, `messageCode`는 null이다. 모든 작품의 문구가 실패했을 때만 기존 안전 대체(M5, `aiGenerated=false`)다. 보충(D54)은 하지 않는다.
 
@@ -304,7 +362,7 @@ execution은 단계별 운영 계측을 위한 확장 metadata이며 추천 판�
 | 이번 요청 | 처리 |
 |---|---|
 | 조건 그대로 다른 작품("다른 3개 보기"), 조건을 더해 좁힘("한국 드라마였던 것 같아"), 조건 해제 | 찾기 유지. 이번 해석의 `intent`도 `title_search`로 남기고 위 기준으로 고른다. 이 대화에서 이미 보여 준 작품은 확정 제외로 빠진다 |
-| 새 요청("예능 추천해줘"), 새로 시작("처음부터 다시") | 일반 추천으로 돌아간다(`intent` recommend) |
+| 새 요청("예능 추천해줘", "그냥 코미디 영화 추천해줘"), 새로 시작("처음부터 다시") | 일반 추천으로 돌아간다(`intent` recommend). 찾던 작품을 계속 찾는 말인지 추천을 받으려는 말인지는 recommend의 해석이 정한다(해석 모델이 둘 중 하나를 직접 고른다. chat이 받는 응답 모양은 같다). 돌아갈 때는 이전 찾기의 조건과 검색 문장을 잇지 않고 이번 문장이 말한 조건만 쓴다. 해석이 이전 줄거리를 검색 문장으로 그대로 냈으면 이번 사용자 문장을 검색 문장으로 쓴다. 화면에서 고른 값은 그대로 적용한다 |
 | 다른 줄거리를 새로 설명 | 새 찾기(`title_search`). 이전 검색 문장과 이전 문장의 조건(장르·나라 등)을 잇지 않고 이번 문장이 말한 조건만 쓴다. 직전이 일반 추천이어도 같다. 화면에서 고른 값은 그대로 적용한다 |
 | 찾기 중 받은 안내(5.1절) 뒤 조건을 풀거나 바꾼 요청 | 찾기 유지(아래 "안내를 거친 줄거리 찾기") |
 
@@ -334,5 +392,7 @@ execution은 단계별 운영 계측을 위한 확장 metadata이며 추천 판�
 기준 작품과 제목 제외(2026-12-01, 구현 전)는 다음을 각각 검증한다: 기준 작품을 찾은 RECOMMEND(기준 제목과 일치한 작품이 추천에 없음), 하나도 찾지 못한 RECOMMEND + [] + M1 + notice(작품 선택·이유 생성·보충 없음), 찾지 못한 제외 제목이 있어도 진행하는 검색, 스위치가 꺼졌을 때의 기존 두 코드, 켠 상태의 "기준 작품 + media=tv + 시간 조건"이 TV_RUNTIME_UNSUPPORTED로 끝나고 chat이 이를 받는 것(전환 기간의 두 가지 코드 대조). 5.1절의 기존 응답 사례는 각각 기대 응답을 따로 검증한다: referenceTitles가 있는 title_search는 OUT_OF_SCOPE + TITLE_SEARCH_UNAVAILABLE(CONDITION_NOTICE가 아님), 인물 조건을 적용한 검색 0건은 RECOMMEND + [] + M1(M1 → 인물 재요청 안내 → 정책 안내 순서로 각 문구를 한 번씩 표시, 정책 안내가 없으면 앞의 둘만 표시. 예: "조건에 맞는 작품을 찾지 못했어요. 인물 이름이나 다른 조건을 바꿔 다시 요청해 보세요. 드라마·예능은 러닝타임 조건을 적용하지 못했어요.")이며 인물 조건 없는 0건과 구분한다.
 
 변경 미적용 안내 뒤 요청의 해제·변경 판정(2026-12-07, docs#144, recommend 구현 뒤)은 다음을 각각 검증한다. 모두 `previousChangeNotApplied: true`인 요청이다: "연도 조건은 빼줘"는 연도만 풀고 다른 지원 조건·미지원 조건·직전 추천 제외를 유지한 뒤 상한과 미지원 조건을 다시 판정, TV 시간 안내가 남은 상태의 "시간 제한은 빼줘"는 시간만 풀고 검색 진행, "시간 제한은 빼고 코미디로"는 시간 해제와 코미디 추가를 모두 적용, "2010년 이후를 2020년 이후로 바꿔줘"는 연도 하한만 바꾸고 나머지 유지, 모델이 말하지 않은 조건의 값을 바꿔 내도 이전 값 유지, 대상을 말한 제외 추가는 해제가 아니라 제외 조건 추가, "그 조건은 빼줘"·"그 조건은 빼고 코미디로 추천해 줘"·"응"은 지금처럼 `CONDITION_TARGET_UNSPECIFIED`(이전 해석과 같음, 검색 호출 0회), 판정이 서지 않는 문장은 조건을 풀지 않고 `CONDITION_TARGET_UNSPECIFIED`. 구현 전에는 위 "구현 전 동작"의 사례(지원 조건을 이름으로 푸는 말의 보류)가 그대로 통과한다.
+
+정해진 인물 전달(2026-12-14, docs#191, 구현 전)은 다음을 각각 검증한다: DB에 한글 이름이 없는 인물(예: `Michael Paré`)의 이름이 `filters.people`·`personRefs`·검색 입력에 그대로 들어가고 그 인물의 작품을 찾음, NFC가 아닌 이름이 바뀌지 않음, 앞뒤에 공백이 있는 이름의 400, `person`이 없는 요청은 지금과 같은 결과, GENRE·이전 해석이 있는 요청·명시 null·형식이 틀린 ID의 400, 이전 해석의 조건 유지·해제·교체·추가에서 이름과 ID의 처리(`FOLLOWUP_MARKS_ENABLED`를 켠 환경), `conditionSources`의 `filters.personRefs` 값, chat이 `personRefs`를 저장해 다음 요청에 같은 값으로 돌려줌, `personId`가 없는 기존 제안은 `person` 없이 요청. 없는 ID는 1단계에서 확인하지 않으며 이름으로 검색한 결과를 따른다. 감독 역할 `role`(2026-12-15, docs#191, 구현 전)은 다음을 각각 검증한다: `role`이 있는 요청의 해석에 `people`의 이름과 `personRefs`의 `role`이 함께 있음, 검색 입력의 `people`에 그 이름이 없고 `person_credits`에 ID와 `director`가 있음, 그 인물이 출연만 한 작품과 이름이 같은 다른 사람의 작품이 추천에 없음, 0편의 M1과 인물 안내, 명시 null과 다른 값의 400, `role`이 없는 요청은 지금과 같은 결과, 인물 유지·해제·교체·추가에서 `role`의 처리, 역할만 바꾸는 요청에서 감독 조건 유지, 지원하지 않는 환경의 503(첫 요청은 해석 AI 호출 없이), 감독용 문장 틀의 해석.
 
 content backend의 필터·후보·정규화 상세는 [검색확장 인계](../db/erd-v1.1/05_RAG_A안_검색확장_인계.md)의 외부 의존성이며 이 HTTP 스키마로 content 구현 수락을 대신하지 않는다.
