@@ -130,13 +130,14 @@
 | API-AUTH-024 | v1 |  |  |  |  |  |  |  |  | 302.0 | 그 제공자가 꺼져 있거나 키가 없음 | Location: {프론트}/sso/callback?result=ERROR&provider={provider}&error=SSO_PROVIDER_UNAVAILABLE |  |  |  |  |  |  |
 | API-AUTH-024 | v1 |  |  |  |  |  |  |  |  | 404.0 | google·naver가 아닌 제공자 |  | { "error": { "code": "COMMON_NOT_FOUND", "message": "요청한 대상을 찾을 수 없습니다", "details": [] }, "meta": { "requestId": "string" } } |  |  |  | API-AUTH-025도 같다 |  |
 | API-AUTH-025 | v1 | 소셜 로그인 결과 받기 | GET | /api/auth/v1/sso/{provider}/callback | 쿠키 | provider: google \| naver | code?: string<br>state?: string<br>error?: string | Cookie: ssoState={값} |  | 302.0 | 이미 가입한 회원 — 로그인 성공 | Location: {프론트}/sso/callback?result=LOGIN&provider={provider}<br>Set-Cookie: refreshToken={토큰}; HttpOnly; SameSite=Lax |  | AUTH-004 | SCR-AUTH-001 | 초안 | 구글·네이버가 브라우저를 돌려보내는 주소다. 프론트가 직접 부르지 않는다. 토큰은 주소에 싣지 않는다. 프론트는 API-AUTH-002로 액세스 토큰을 받는다 | auth.accounts, auth.actors, Redis 로그인 시도, Redis 리프레시 토큰 |
-| API-AUTH-025 | v1 |  |  |  |  |  |  |  |  | 302.0 | 처음 왔거나 가입을 끝내지 않음 | Location: {프론트}/sso/callback?result=SIGNUP_REQUIRED&provider={provider}<br>Set-Cookie: ssoSignup={값}; HttpOnly; SameSite=Lax; Max-Age=1800 |  |  |  |  | 계정을 PENDING_SIGNUP으로 만들어 둔다. 프론트는 닉네임과 약관을 받아 API-AUTH-026을 부른다 | auth.accounts, Redis 가입 대기(30분) |
+| API-AUTH-025 | v1 |  |  |  |  |  |  |  |  | 302.0 | 처음 왔거나 가입을 끝내지 않음 | Location: {프론트}/sso/callback?result=SIGNUP_REQUIRED&provider={provider}<br>Set-Cookie: ssoSignup={값}; HttpOnly; SameSite=Lax; Max-Age=1800 |  |  |  |  | 계정을 PENDING_SIGNUP으로 만들어 둔다. 7일 안에 가입을 끝내지 않으면 지운다. 프론트는 닉네임과 약관을 받아 API-AUTH-026을 부른다 | auth.accounts, Redis 가입 대기(30분) |
 | API-AUTH-025 | v1 |  |  |  |  |  |  |  |  | 302.0 | 실패 | Location: {프론트}/sso/callback?result=ERROR&provider={provider}&error={코드} |  |  |  |  | 코드는 아래 [소셜 로그인 오류](#소셜-로그인-오류) 표를 따른다 |  |
 | API-AUTH-026 | v1 | 소셜 가입 완료 | POST | /api/auth/v1/sso/signup | 쿠키 |  |  | Cookie: ssoSignup={값}<br>Content-Type: application/json | { "nickname": "string", "agreements": [{ "termId": "string", "agreed": true }] } | 201.0 | 가입 성공 | Set-Cookie: refreshToken={토큰}; HttpOnly; SameSite=Lax<br>Set-Cookie: ssoSignup=; Max-Age=0 | { "data": { "user": { "userId": "string", "username": null, "nickname": "string", "email": null }, "accessToken": "string", "expiresAt": "string", "nextPath": "/" }, "meta": { "requestId": "string" } } | AUTH-003, AUTH-004 | SCR-AUTH-001 | 초안 | `username`은 항상 null이다. `email`은 구글·네이버가 준 값이고 없으면 null이다 | auth.accounts, auth.actors, auth.user_roles, auth.user_consents, Redis 가입 대기, Redis 리프레시 토큰 |
 | API-AUTH-026 | v1 |  |  |  |  |  |  |  |  | 400.0 | 닉네임 형식 오류, 필수 약관 미동의 |  | { "error": { "code": "COMMON_INVALID_INPUT", "message": "입력값을 확인해 주세요.", "details": [{ "field": "nickname", "reason": "string" }] }, "meta": { "requestId": "string" } } |  |  |  | `field`는 `nickname` 또는 `agreements`. 고쳐서 다시 보낼 수 있다 |  |
 | API-AUTH-026 | v1 |  |  |  |  |  |  |  |  | 401.0 | 가입 쿠키 없음, 30분 초과, 이미 가입을 끝냄 |  | { "error": { "code": "AUTH_UNAUTHORIZED", "message": "로그인이 필요합니다.", "details": [] }, "meta": { "requestId": "string" } } |  |  |  | 소셜 로그인부터 다시 한다 |  |
 | API-AUTH-026 | v1 |  |  |  |  |  |  |  |  | 409.0 | 닉네임 중복 |  | { "error": { "code": "AUTH_DUPLICATED_VALUE", "message": "이미 사용 중인 값입니다.", "details": [{ "field": "nickname", "reason": "DUPLICATE" }] }, "meta": { "requestId": "string" } } |  |  |  | 고쳐서 다시 보낼 수 있다 |  |
 | API-AUTH-026 | v1 |  |  |  |  |  |  |  |  | 409.0 | 약관 버전 변경 |  | { "error": { "code": "AUTH_TERM_VERSION_CHANGED", "message": "약관을 다시 확인해 주세요", "details": [] }, "meta": { "requestId": "string" } } |  |  |  | 약관을 다시 조회해 동의를 받는다 |  |
+| API-AUTH-026 | v1 |  |  |  |  |  |  |  |  | 429.0 | 같은 IP에서 1분 30번, 하루 500번 넘게 보냄 |  | { "error": { "code": "RATE_LIMITED", "message": "잠시 후 다시 시도해 주세요.", "details": [] }, "meta": { "requestId": "string" } } |  |  |  |  |  |
 | API-AUTH-026 | v1 |  |  |  |  |  |  |  |  | 503.0 | 저장소 장애, 그 제공자를 끔 |  | { "error": { "code": "COMMON_SERVICE_UNAVAILABLE", "message": "잠시 후 다시 시도해 주세요", "details": [] }, "meta": { "requestId": "string" } } |  |  |  |  |  |
 
 ### 소셜 로그인 오류
@@ -151,6 +152,7 @@ API-AUTH-024·025는 브라우저가 직접 이동하는 주소라 실패를 JSO
 | `SSO_PROVIDER_UNAVAILABLE` | 그 제공자가 꺼져 있거나 키가 없음 | 지금은 쓸 수 없다고 안내 |
 | `SSO_ACCOUNT_UNAVAILABLE` | 탈퇴 처리 중인 계정 | 로그인할 수 없다고 안내 |
 | `SSO_TEMPORARILY_UNAVAILABLE` | 우리 서버의 저장소 장애 | 잠시 후 다시 시도 안내 |
+| `SSO_RATE_LIMITED` | 같은 IP에서 로그인 시작을 1분 30번, 하루 500번 넘게 함 | 다시 시도 안내 |
 
 ## chat
 
