@@ -42,7 +42,7 @@
 | 작품 콘텐츠 유형 적재 | `media_type`은 movie/tv 구조 유형, `content_type`은 화면 작품 분류로 독립 관리. staging `primary_category`는 매핑 v1(`MOVIE_DRAMA→MOVIE`, `ANIMATION→ANIMATION`, `VARIETY→VARIETY`, `CURRENT_AFFAIRS_EDUCATION→FACTUAL`)의 4개만 적재하고 `STAGE`를 포함한 미지원 값은 quarantine | 이슈 #42. `contentTypeId`는 `preference_options(kind='CONTENT_TYPE', code=content_type).option_id` UUID. 검색 predicate 변환은 구현 전 확인 항목으로 유지 |
 | 백엔드 버전 | Kotlin 1.9.25·Java 21·Spring Boot 3.5.16·Gradle 8.14.5 | 기술선정의 2026-11-06 수정 반영. 이전 Spring Boot 4.1.2 수정 요청은 종료 |
 | content 데이터 접근 | JPA + QueryDSL, 복잡한 SQL은 네이티브 | PR #10 결정 반영. 실제 구현·DB 연동 검증은 별도 |
-| 선택 장르 최소 개수 | 커스텀 생성·취향 수정과 시스템 장르 추천 모두 3개 이상 | 2026-11-06 후속 결정. API·Validation에 반영하며 서비스 구현·회귀 검증은 후속 작업 |
+| 선택 장르 최소 개수 | 커스텀 생성·취향 수정 0개 이상, 시스템 장르 추천 3개 이상 | 온보딩 선택 생략(#228)으로 커스텀 최소 개수 변경 |
 | 콘텐츠 유형 검색 조건 | 화면 유형(영화·드라마, 애니메이션, 예능, 시사·교양)은 작품의 `content_type`으로 거른다. 검색 함수 v2의 그룹 조건에 `content_types`를 더하고, 네 유형 모두 `media_types`는 movie·tv, 필수 장르는 없다. 장르 선택지는 38개. TV 종류 판정도 `content_type`만 본다 (2026-12-01) | 이슈 #126, #127. 세부는 [매핑 버전 계약](../db/erd-v1.1/04_매핑버전_V16_계약.md)의 `genre-map-v2` 절. 구현(content 마이그레이션, recommend 매핑 파일, ureka-local 동기화 검사)은 기능 동결 뒤. 공연은 계속 비활성 |
 
 ## **구현 상태**
