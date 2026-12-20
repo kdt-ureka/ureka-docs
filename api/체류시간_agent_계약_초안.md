@@ -283,7 +283,7 @@ chat이 새 서비스를 호출해 응답을 받기까지의 제한은 5초(임�
 
 새 서비스는 content에서 두 가지를 조회한다. 열어 본 작품의 장르와 인물은 기존 `GET /api/content/v1/contents/{contentId}`와 `GET /api/content/v1/catalogs`로 얻는다. 회원이 누른 인물의 이름은 새 내부 API `GET /internal/v1/people`(INT-CONTENT-006)로 얻는다. 그래서 회원이 인물을 누르기만 하고 그 인물의 작품을 열지 않았어도 그 인물이 키워드가 될 수 있다. content가 돌려주지 않은 인물과 `keywordEligible`이 `false`인 인물은 키워드 후보에서 뺀다. content 조회가 실패하면 개입하지 않는다.
 
-CN 준비 범위는 ECR 저장소·게시 역할, 이미지 빌드·보안 검사, dev/prod gitops, chat → 새 서비스 및 새 서비스 → content 통신 허용, Gemini 키·내부 토큰·지표 토큰, 지표 수집·알림이다. 게시된 이미지 tag와 digest를 CN에 전달한다. Langfuse는 로컬 실행과 평가에서만 쓰고 서버에는 키를 넣지 않는다. Langfuse에는 방문 기록 원문 대신 숫자와 판단 결과만 남긴다.
+CN 준비 범위는 ECR 저장소·게시 역할, 이미지 빌드·보안 검사, dev/prod gitops, chat → 새 서비스 및 새 서비스 → content 통신 허용, Gemini 키·내부 토큰·지표 토큰, 지표 수집·알림이다. 게시된 이미지 tag와 digest를 CN에 전달한다. 서버에서는 Langfuse를 쓰지 않으며 키도 넣지 않는다. 프롬프트 평가는 결과 파일로 버전을 비교하고, Langfuse는 붙이지 않았다(2026-12-18 확인). 지표와 로그에는 방문 기록 원문 대신 숫자와 판단 결과만 남긴다.
 
 새 서비스의 레포 이름은 `ureka-agent`다. 환경변수 목록은 그 레포의 README에 있다. prod 도입 일정은 미확정이다. content의 INT-CONTENT-006은 새 서비스보다 먼저 배포한다.
 
