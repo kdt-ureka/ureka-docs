@@ -189,6 +189,8 @@ SourceMap은 위 Filters 및 PublicConditions의 각 필드에 대해 출처를 
 
 series/variety이면 runtimeMin/runtimeMax 및 effectiveConditions의 시간 속성을 제거하고 metadata.ignoredConditions에 제거한 필드 이름과 TV_RUNTIME_UNAVAILABLE 사유를 기록한다. 삭제하지 않은 것처럼 SourceMap을 남기지 않는다. 이 예외가 나머지 조건을 해제하지 않는다.
 
+작품 종류가 TV(series·variety·tv)이면 recommend는 장르 필터(`genresAny`·`genresAll`)에서 TMDB TV 장르 번호에 없는 번호를 빼고 검색 함수에 넘긴다(2026-12-17, #219). TV 장르 체계에는 스릴러·공포·로맨스·역사·음악·TV 영화가 없어서, 영화 번호로 거르면 맞는 작품이 거의 없거나 0편이다(예: "범죄 스릴러" 드라마). 사용자가 말한 장르는 검색 문장(`semanticQuery`)에 남아 의미로 찾는다. 해석의 필터와 `conditionSources`는 바꾸지 않으므로 다음 질문에 그대로 이어지고, 영화로 바꾸면 다시 장르로 거른다. 빼고 나서 목록이 비면 그 필터 없이 검색한다. 안내하지 않으며 `ignoredConditions`에도 남기지 않는다. `genresNone`은 그대로 넘긴다(TV에 없는 장르를 빼는 조건은 결과를 바꾸지 않는다). 작품 종류가 정해지지 않은 요청은 영화·TV를 함께 찾으므로 그대로 넘기며, 이때 TV 작품은 그 장르 조건에서 빠진다(알려진 한계).
+
 ## 4. 결과 item
 
 RecommendationItem은 contentId(UUID), reason(nonempty string) 두 속성을 가지며 모두 필수다. 반환 item은 최대3개, contentId는 서로 달라야 한다. 외부 ID(content_key)/영화번호를 UUID contentId로 반환하지 않는다. reason은 제공된 작품 사실만 쓰며, 형식 검사는 사실 충실도 검증을 대체하지 않는다.
